@@ -14,7 +14,7 @@
 :- use_module(library(readutil)).
 :- use_module(library(lists)).
 
-% Predicados dinamicos que conforman la base de conocimiento de la historia actual
+% predicados de la historia actual
 :- dynamic scene/1.
 :- dynamic scene_text/2.
 :- dynamic scene_option/3.
@@ -22,8 +22,7 @@
 :- dynamic scene_grants/2.
 :- dynamic scene_ending/2.
 
-%! clear_story is det.
-%  Elimina de memoria todos los hechos de la historia previamente cargada.
+%  elimina de memoria todos los hechos de la historia previamente cargada
 clear_story :-
     retractall(scene(_)),
     retractall(scene_text(_, _)),
@@ -32,8 +31,7 @@ clear_story :-
     retractall(scene_grants(_, _)),
     retractall(scene_ending(_, _)).
 
-%! parse_story_file(+FilePath, -Result) is det.
-%  Lee un archivo .story en UTF-8 y lo analiza con parse_story/2.
+%  lee un archivo .story y lo analiza con parse_story/2
 parse_story_file(FilePath, Result) :-
     (   exists_file(FilePath)
     ->  read_file_to_string(FilePath, Text, [encoding(utf8)]),
@@ -42,9 +40,7 @@ parse_story_file(FilePath, Result) :-
         Result = error(Msg)
     ).
 
-%! parse_story(+Text, -Result) is det.
-%  Analiza el texto completo del guion mediante DCG y carga los hechos dinamicos.
-%  Result es 'ok' o 'error(Mensaje)'.
+%  analiza el texto del guion con DCG y carga los hechos dinamicos
 parse_story(Text, Result) :-
     clear_story,
     (   string(Text) -> Str = Text
@@ -65,7 +61,7 @@ parse_story(Text, Result) :-
 % GRAMATICA DCG DEL MINI-LENGUAJE
 % ============================================================================
 
-% Lista de instrucciones separadas por espacios o comentarios
+% lista de instrucciones:
 statements([S|Ss]) -->
     skip_ws,
     statement(S),
@@ -74,7 +70,7 @@ statements([S|Ss]) -->
 statements([]) -->
     skip_ws.
 
-% Instrucciones permitidas (todas terminan en '.')
+% instrucciones permitidas ('.'):
 statement(stmt_scene(Id)) -->
     "escena", skip_ws, "(", skip_ws, identifier(Id), skip_ws, ")", skip_ws, ".".
 
@@ -95,7 +91,7 @@ statement(stmt_grants(Item)) -->
 statement(stmt_ending(Title)) -->
     "final", skip_ws, "(", skip_ws, quoted_string(Title), skip_ws, ")", skip_ws, ".".
 
-% Identificadores (atomos): inician con minuscula, seguidos de letras, digitos o '_'
+% identificadores: 
 identifier(Atom) -->
     [C], { is_ident_start(C) },
     ident_rest(Cs),
@@ -117,7 +113,7 @@ is_ident_char(C) :-
     ;   C =:= 0'_
     ).
 
-% Cadenas entre comillas simples '...' o dobles "..." (soporta escapes \' y \")
+% cadenas entre comillas simples o dobles y soporta \' y \"
 quoted_string(Str) -->
     [Quote], { Quote =:= 0'\' ; Quote =:= 0'" },
     quoted_chars(Quote, Codes),
@@ -135,7 +131,7 @@ quoted_chars(Quote, [C|Cs]) -->
     { C =\= 0'\n, C =\= 0'\r },
     quoted_chars(Quote, Cs).
 
-% Espacios en blanco, saltos de linea y comentarios con '%'
+% espacios en blanco, saltos de linea y comentarios con '%'
 skip_ws -->
     [C], { code_type(C, space) },
     !,
@@ -220,7 +216,7 @@ load_statements([stmt_ending(Title)|Rest], SceneId, Result) :-
         load_statements(Rest, SceneId, Result)
     ).
 
-% Calcula la linea exacta y el fragmento de codigo donde fallo la DCG
+% calcula la linea exacta y el fragmento donde fallo la DCG
 compute_error_location(Codes, Rest, Line, Snippet) :-
     length(Codes, TotalLen),
     length(Rest, RestLen),
