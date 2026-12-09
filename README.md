@@ -10,9 +10,12 @@
 ![Mermaid](https://img.shields.io/badge/Mermaid.js-FF3670?style=for-the-badge&logo=mermaid&logoColor=white)
 ![Docker](https://img.shields.io/badge/Docker-2496ED?style=for-the-badge&logo=docker&logoColor=white)
 
+
 **Una aplicación web de ficción ramificada respaldada por un motor declarativo en SWI-Prolog.**
 
 Escribe guiones en un mini-lenguaje declarativo, juega con inventario y decisiones condicionadas, visualiza el grafo de la trama con Mermaid.js y ejecuta un **Verificador Lógico de Tramas** que detecta errores antes de jugar.
+
+https://dimoon2.github.io/Logic-Tale/
 
 </div>
 
