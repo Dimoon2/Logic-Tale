@@ -5,7 +5,7 @@ import { PlayPanel } from './components/PlayPanel';
 import { ScriptEditor } from './components/ScriptEditor';
 import { VisualMap } from './components/VisualMap';
 import { BROKEN_STORY_PRESET, VALID_STORY_PRESET } from './data/presets';
-import { advanceGame, analyzeStory, checkApiHealth } from './services/api';
+import { advanceGame, analyzeStory } from './services/api';
 import type { GameState, VerificationReport } from './types/story';
 
 type RightTab = 'play' | 'map' | 'audit';
@@ -20,34 +20,44 @@ export function App() {
   const [isLoading, setIsLoading] = useState<boolean>(false);
   const [isAdvancing, setIsAdvancing] = useState<boolean>(false);
   const [apiOnline, setApiOnline] = useState<boolean | null>(null);
+  const [wakingStatus, setWakingStatus] = useState<string | null>(null);
 
-  const runAnalysis = useCallback(async (storyText: string) => {
-    setIsLoading(true);
-    setSyntaxError(null);
-    try {
-      const data = await analyzeStory(storyText);
-      if (data.ok && data.verification && data.game) {
-        setVerification(data.verification);
-        setGame(data.game);
-        setInitialGame(data.game);
-        setApiOnline(true);
-      } else {
-        setSyntaxError(data.error || 'No se pudo analizar el guion.');
-      }
-    } catch (err) {
-      setApiOnline(false);
-      setSyntaxError(
-        err instanceof Error
-          ? `${err.message}. Asegúrate de que el servidor SWI-Prolog esté ejecutándose.`
-          : 'No se pudo conectar con el servidor SWI-Prolog.',
-      );
-    } finally {
-      setIsLoading(false);
-    }
+  const handleWaking = useCallback((attempt: number, maxAttempts: number) => {
+    setApiOnline(null);
+    setWakingStatus(`Despertando motor Prolog (${attempt}/${maxAttempts})...`);
   }, []);
 
+  const runAnalysis = useCallback(
+    async (storyText: string) => {
+      setIsLoading(true);
+      setSyntaxError(null);
+      setWakingStatus(null);
+      try {
+        const data = await analyzeStory(storyText, handleWaking);
+        setApiOnline(true);
+        if (data.ok && data.verification && data.game) {
+          setVerification(data.verification);
+          setGame(data.game);
+          setInitialGame(data.game);
+        } else {
+          setSyntaxError(data.error || 'No se pudo analizar el guion.');
+        }
+      } catch (err) {
+        setApiOnline(false);
+        setSyntaxError(
+          err instanceof Error
+            ? `${err.message}. Asegúrate de que el servidor SWI-Prolog esté ejecutándose.`
+            : 'No se pudo conectar con el servidor SWI-Prolog.',
+        );
+      } finally {
+        setIsLoading(false);
+        setWakingStatus(null);
+      }
+    },
+    [handleWaking],
+  );
+
   useEffect(() => {
-    checkApiHealth().then(setApiOnline);
     runAnalysis(VALID_STORY_PRESET);
   }, [runAnalysis]);
 
@@ -61,12 +71,16 @@ export function App() {
     if (!game) return;
     setIsAdvancing(true);
     try {
-      const res = await advanceGame({
-        scene: game.scene,
-        inventory: game.inventory,
-        target,
-        script,
-      });
+      const res = await advanceGame(
+        {
+          scene: game.scene,
+          inventory: game.inventory,
+          target,
+          script,
+        },
+        handleWaking,
+      );
+      setApiOnline(true);
       if (res.ok && res.game) {
         setGame(res.game);
       } else if (res.error) {
@@ -77,6 +91,7 @@ export function App() {
       setSyntaxError('Se perdió la conexión con el motor SWI-Prolog.');
     } finally {
       setIsAdvancing(false);
+      setWakingStatus(null);
     }
   };
 
@@ -122,15 +137,17 @@ export function App() {
                   ? 'bg-emerald-400'
                   : apiOnline === false
                     ? 'bg-rose-400'
-                    : 'bg-amber-300'
+                    : 'animate-pulse bg-amber-300'
               }`}
             />
             <span>
-              {apiOnline === true
-                ? 'SWI-Prolog conectado'
-                : apiOnline === false
-                  ? 'SWI-Prolog desconectado'
-                  : 'Conectando con Prolog...'}
+              {wakingStatus
+                ? wakingStatus
+                : apiOnline === true
+                  ? 'SWI-Prolog conectado'
+                  : apiOnline === false
+                    ? 'SWI-Prolog desconectado'
+                    : 'Conectando con Prolog...'}
             </span>
           </div>
         </div>
@@ -146,6 +163,7 @@ export function App() {
             onLoadValid={() => handleLoadPreset(VALID_STORY_PRESET, 'play')}
             onLoadBroken={() => handleLoadPreset(BROKEN_STORY_PRESET, 'audit')}
             isLoading={isLoading}
+            loadingLabel={wakingStatus}
             syntaxError={syntaxError}
           />
         </div>

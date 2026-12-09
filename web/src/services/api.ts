@@ -7,9 +7,50 @@ const DEFAULT_API_BASE =
 
 const API_BASE = (import.meta.env.VITE_API_URL as string | undefined) || DEFAULT_API_BASE;
 
-export async function checkApiHealth(): Promise<boolean> {
+const IS_LOCAL =
+  API_BASE === '' ||
+  API_BASE.includes('localhost') ||
+  API_BASE.includes('127.0.0.1');
+
+const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
+
+export type WakingCallback = (attempt: number, maxAttempts: number) => void;
+
+async function fetchWithRetry(
+  url: string,
+  init: RequestInit,
+  onWaking?: WakingCallback,
+): Promise<Response> {
+  const maxRetries = IS_LOCAL ? 0 : 4;
+  let lastError: unknown;
+
+  for (let attempt = 0; attempt <= maxRetries; attempt++) {
+    try {
+      const res = await fetch(url, init);
+      if ((res.status === 502 || res.status === 503 || res.status === 504) && attempt < maxRetries) {
+        onWaking?.(attempt + 1, maxRetries);
+        await sleep(2500);
+        continue;
+      }
+      return res;
+    } catch (err) {
+      lastError = err;
+      if (attempt < maxRetries) {
+        onWaking?.(attempt + 1, maxRetries);
+        await sleep(2500);
+        continue;
+      }
+    }
+  }
+
+  throw lastError instanceof Error
+    ? lastError
+    : new Error('No se pudo conectar con el servidor SWI-Prolog.');
+}
+
+export async function checkApiHealth(onWaking?: WakingCallback): Promise<boolean> {
   try {
-    const res = await fetch(`${API_BASE}/api/health`);
+    const res = await fetchWithRetry(`${API_BASE}/api/health`, { method: 'GET' }, onWaking);
     if (!res.ok) return false;
     const data = (await res.json()) as { ok?: boolean };
     return Boolean(data.ok);
@@ -18,12 +59,19 @@ export async function checkApiHealth(): Promise<boolean> {
   }
 }
 
-export async function analyzeStory(script: string): Promise<AnalyzeResponse> {
-  const res = await fetch(`${API_BASE}/api/analyze`, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ script }),
-  });
+export async function analyzeStory(
+  script: string,
+  onWaking?: WakingCallback,
+): Promise<AnalyzeResponse> {
+  const res = await fetchWithRetry(
+    `${API_BASE}/api/analyze`,
+    {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ script }),
+    },
+    onWaking,
+  );
 
   if (!res.ok) {
     throw new Error(`Error del servidor HTTP (${res.status})`);
@@ -32,17 +80,24 @@ export async function analyzeStory(script: string): Promise<AnalyzeResponse> {
   return (await res.json()) as AnalyzeResponse;
 }
 
-export async function advanceGame(params: {
-  scene: string;
-  inventory: string[];
-  target: string;
-  script: string;
-}): Promise<AdvanceResponse> {
-  const res = await fetch(`${API_BASE}/api/advance`, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(params),
-  });
+export async function advanceGame(
+  params: {
+    scene: string;
+    inventory: string[];
+    target: string;
+    script: string;
+  },
+  onWaking?: WakingCallback,
+): Promise<AdvanceResponse> {
+  const res = await fetchWithRetry(
+    `${API_BASE}/api/advance`,
+    {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(params),
+    },
+    onWaking,
+  );
 
   if (!res.ok) {
     throw new Error(`Error del servidor HTTP (${res.status})`);

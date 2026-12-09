@@ -8,6 +8,7 @@ interface ScriptEditorProps {
   onLoadValid: () => void;
   onLoadBroken: () => void;
   isLoading: boolean;
+  loadingLabel?: string | null;
   syntaxError: string | null;
 }
 
@@ -18,6 +19,7 @@ export function ScriptEditor({
   onLoadValid,
   onLoadBroken,
   isLoading,
+  loadingLabel,
   syntaxError,
 }: ScriptEditorProps) {
   const [showHelp, setShowHelp] = useState(false);
@@ -125,7 +127,7 @@ export function ScriptEditor({
         className="mt-3 inline-flex w-full items-center justify-center gap-2 rounded-xl bg-amber-500 px-5 py-3 text-base font-bold text-slate-950 shadow-sm transition hover:bg-amber-400 active:scale-[0.99] disabled:cursor-wait disabled:opacity-60"
       >
         <Play className="h-4 w-4 fill-current" />
-        {isLoading ? 'Analizando con Prolog...' : 'Analizar y Jugar'}
+        {isLoading ? (loadingLabel || 'Analizando con Prolog...') : 'Analizar y Jugar'}
       </button>
     </section>
   );
