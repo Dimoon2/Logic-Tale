@@ -1,26 +1,83 @@
 import { useCallback, useEffect, useState } from 'react';
-import { Gamepad2, GitFork, ShieldCheck } from 'lucide-react';
+import {
+  BookOpen,
+  Gamepad2,
+  GitFork,
+  Moon,
+  PenTool,
+  ShieldCheck,
+  Sun,
+} from 'lucide-react';
 import { AuditPanel } from './components/AuditPanel';
 import { PlayPanel } from './components/PlayPanel';
 import { ScriptEditor } from './components/ScriptEditor';
+import { StoryMode } from './components/StoryMode';
 import { VisualMap } from './components/VisualMap';
 import { BROKEN_STORY_PRESET, VALID_STORY_PRESET } from './data/presets';
-import { advanceGame, analyzeStory } from './services/api';
-import type { GameState, VerificationReport } from './types/story';
+import { advanceGame, analyzeStory, fetchStories, requestHint } from './services/api';
+import type {
+  GameState,
+  HintData,
+  StoryCatalogItem,
+  VerificationReport,
+} from './types/story';
 
-type RightTab = 'play' | 'map' | 'audit';
+type AppMode = 'story' | 'create';
+type CreateTab = 'play' | 'map' | 'audit';
+
+const FALLBACK_CATALOG: StoryCatalogItem[] = [
+  {
+    id: 'valid-adventure',
+    title: 'El Faro de la Niebla',
+    genre: 'aventura / misterio',
+    icon: '📜',
+    description: 'Historia principal completa con objetos, requisitos y 2 finales válidos.',
+    has_errors: false,
+    script: VALID_STORY_PRESET,
+  },
+  {
+    id: 'broken-adventure',
+    title: 'El Sendero Maldito (Demo Errores)',
+    genre: 'aventura',
+    icon: '🧪',
+    description: 'Historia con errores intencionales para demostrar el verificador.',
+    has_errors: true,
+    script: BROKEN_STORY_PRESET,
+  },
+];
 
 export function App() {
+  const [mode, setMode] = useState<AppMode>('story');
+  const [createTab, setCreateTab] = useState<CreateTab>('play');
+
+  const [isDark, setIsDark] = useState<boolean>(() => {
+    if (typeof window === 'undefined') return false;
+    return localStorage.getItem('logic-tale-theme') === 'dark';
+  });
+
+  const [catalog, setCatalog] = useState<StoryCatalogItem[]>(FALLBACK_CATALOG);
+  const [selectedStoryId, setSelectedStoryId] = useState<string>('valid-adventure');
   const [script, setScript] = useState<string>(VALID_STORY_PRESET);
-  const [activeTab, setActiveTab] = useState<RightTab>('play');
+
   const [verification, setVerification] = useState<VerificationReport | null>(null);
   const [game, setGame] = useState<GameState | null>(null);
   const [initialGame, setInitialGame] = useState<GameState | null>(null);
+  const [history, setHistory] = useState<GameState[]>([]);
+  const [visitedScenes, setVisitedScenes] = useState<string[]>([]);
+
+  const [hint, setHint] = useState<HintData | null>(null);
+  const [isAskingHint, setIsAskingHint] = useState<boolean>(false);
+
   const [syntaxError, setSyntaxError] = useState<string | null>(null);
   const [isLoading, setIsLoading] = useState<boolean>(false);
   const [isAdvancing, setIsAdvancing] = useState<boolean>(false);
   const [apiOnline, setApiOnline] = useState<boolean | null>(null);
   const [wakingStatus, setWakingStatus] = useState<string | null>(null);
+
+  useEffect(() => {
+    document.documentElement.classList.toggle('dark', isDark);
+    localStorage.setItem('logic-tale-theme', isDark ? 'dark' : 'light');
+  }, [isDark]);
 
   const handleWaking = useCallback((attempt: number, maxAttempts: number) => {
     setApiOnline(null);
@@ -32,6 +89,7 @@ export function App() {
       setIsLoading(true);
       setSyntaxError(null);
       setWakingStatus(null);
+      setHint(null);
       try {
         const data = await analyzeStory(storyText, handleWaking);
         setApiOnline(true);
@@ -39,6 +97,8 @@ export function App() {
           setVerification(data.verification);
           setGame(data.game);
           setInitialGame(data.game);
+          setHistory([]);
+          setVisitedScenes([data.game.scene]);
         } else {
           setSyntaxError(data.error || 'No se pudo analizar el guion.');
         }
@@ -57,19 +117,46 @@ export function App() {
     [handleWaking],
   );
 
+  // Carga inicial: obtiene el catalogo dinamico de stories/ y arranca la primera historia valida
   useEffect(() => {
-    runAnalysis(VALID_STORY_PRESET);
-  }, [runAnalysis]);
+    let mounted = true;
+    (async () => {
+      try {
+        const catRes = await fetchStories(handleWaking);
+        if (mounted && catRes.ok && catRes.stories && catRes.stories.length > 0) {
+          setCatalog(catRes.stories);
+          const firstValid = catRes.stories.find((s) => !s.has_errors) || catRes.stories[0];
+          setSelectedStoryId(firstValid.id);
+          setScript(firstValid.script);
+          await runAnalysis(firstValid.script);
+          return;
+        }
+      } catch {
+        // Si falla el catalogo, analizamos el preset local como respaldo
+      }
+      if (mounted) {
+        await runAnalysis(VALID_STORY_PRESET);
+      }
+    })();
 
-  const handleLoadPreset = (preset: string, targetTab?: RightTab) => {
-    setScript(preset);
-    if (targetTab) setActiveTab(targetTab);
-    runAnalysis(preset);
+    return () => {
+      mounted = false;
+    };
+  }, [handleWaking, runAnalysis]);
+
+  const handleSelectStory = (story: StoryCatalogItem) => {
+    setSelectedStoryId(story.id);
+    setScript(story.script);
+    if (mode === 'create' && story.has_errors) {
+      setCreateTab('audit');
+    }
+    runAnalysis(story.script);
   };
 
   const handleChooseOption = async (target: string) => {
     if (!game) return;
     setIsAdvancing(true);
+    setHint(null);
     try {
       const res = await advanceGame(
         {
@@ -82,7 +169,12 @@ export function App() {
       );
       setApiOnline(true);
       if (res.ok && res.game) {
-        setGame(res.game);
+        const nextGame = res.game;
+        setHistory((prev) => [...prev, game]);
+        setGame(nextGame);
+        setVisitedScenes((prev) =>
+          prev.includes(nextGame.scene) ? prev : [...prev, nextGame.scene],
+        );
       } else if (res.error) {
         setSyntaxError(res.error);
       }
@@ -95,13 +187,52 @@ export function App() {
     }
   };
 
+  const handleUndo = () => {
+    if (history.length === 0) return;
+    const prevGame = history[history.length - 1];
+    setHistory((prev) => prev.slice(0, -1));
+    setGame(prevGame);
+    setHint(null);
+  };
+
   const handleRestart = () => {
+    setHint(null);
+    setHistory([]);
     if (initialGame) {
       setGame(initialGame);
+      setVisitedScenes([initialGame.scene]);
     } else {
       runAnalysis(script);
     }
   };
+
+  const handleAskHint = async () => {
+    if (!game) return;
+    setIsAskingHint(true);
+    try {
+      const res = await requestHint(
+        {
+          scene: game.scene,
+          inventory: game.inventory,
+          script,
+        },
+        handleWaking,
+      );
+      if (res.ok && res.hint) {
+        setHint(res.hint);
+      }
+    } catch {
+      setHint({
+        status: 'error',
+        message: 'No pude consultar a Prolog ahora mismo. Revisa la conexión.',
+      });
+    } finally {
+      setIsAskingHint(false);
+      setWakingStatus(null);
+    }
+  };
+
+  const selectedStory = catalog.find((s) => s.id === selectedStoryId) ?? null;
 
   const anomalyCount = verification
     ? verification.unreachable_scenes.length +
@@ -112,136 +243,210 @@ export function App() {
     : 0;
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-slate-100 via-violet-50/40 to-slate-100">
+    <div className="min-h-screen bg-gradient-to-br from-slate-100 via-violet-50/40 to-slate-100 transition-colors dark:from-[#0c071b] dark:via-[#120b28] dark:to-[#0c071b]">
       {/* Barra superior */}
-      <header className="border-b border-violet-950/20 bg-[#251359] text-white shadow-sm">
-        <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-3 px-4 py-4 sm:px-6">
-          <div>
-            <div className="flex items-center gap-2.5">
-              <span className="inline-flex h-8 w-8 items-center justify-center rounded-lg bg-amber-400 font-mono text-sm font-black text-slate-950">
-                LT
-              </span>
-              <h1 className="text-lg font-bold tracking-tight sm:text-xl">
-                Logic Tale · Verificador Lógico de Tramas
+      <header className="sticky top-0 z-30 border-b border-violet-950/20 bg-[#251359]/95 text-white shadow-sm backdrop-blur-md dark:border-violet-500/20 dark:bg-[#130b2b]/95">
+        <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-3 px-4 py-3.5 sm:px-6">
+          <div className="flex items-center gap-3">
+            <img
+              src="./favicon.svg"
+              alt="Mascota Slime de Logic Tale"
+              className="h-9 w-9 rounded-xl bg-white/10 p-1 shadow-xs"
+            />
+            <div>
+              <h1 className="text-base font-extrabold tracking-tight sm:text-lg">
+                Logic Tale
               </h1>
+              <p className="text-[11px] text-violet-200/90">
+                Historias interactivas y verificador lógico en SWI-Prolog
+              </p>
             </div>
-            <p className="mt-0.5 text-xs text-violet-200">
-              Motor declarativo en SWI-Prolog (DCGs, espacio de estados e inventario)
-            </p>
           </div>
 
-          <div className="flex items-center gap-2 rounded-full bg-white/10 px-3 py-1.5 text-xs font-medium">
-            <span
-              className={`h-2 w-2 rounded-full ${
-                apiOnline === true
-                  ? 'bg-emerald-400'
-                  : apiOnline === false
-                    ? 'bg-rose-400'
-                    : 'animate-pulse bg-amber-300'
-              }`}
-            />
-            <span>
-              {wakingStatus
-                ? wakingStatus
-                : apiOnline === true
-                  ? 'SWI-Prolog conectado'
-                  : apiOnline === false
-                    ? 'SWI-Prolog desconectado'
-                    : 'Conectando con Prolog...'}
-            </span>
+          <div className="flex flex-wrap items-center gap-2.5">
+            {/* Switch entre Modo Historia y Modo Crear */}
+            <div className="flex rounded-xl bg-white/10 p-1">
+              <button
+                type="button"
+                onClick={() => setMode('story')}
+                className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-bold transition ${
+                  mode === 'story'
+                    ? 'bg-amber-400 text-slate-950 shadow-xs'
+                    : 'text-violet-100 hover:bg-white/10'
+                }`}
+              >
+                <BookOpen className="h-3.5 w-3.5" />
+                Modo Historia
+              </button>
+
+              <button
+                type="button"
+                onClick={() => setMode('create')}
+                className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-bold transition ${
+                  mode === 'create'
+                    ? 'bg-amber-400 text-slate-950 shadow-xs'
+                    : 'text-violet-100 hover:bg-white/10'
+                }`}
+              >
+                <PenTool className="h-3.5 w-3.5" />
+                Modo Crear
+              </button>
+            </div>
+
+            {/* Boton modo oscuro */}
+            <button
+              type="button"
+              onClick={() => setIsDark((prev) => !prev)}
+              aria-label={isDark ? 'Cambiar a modo claro' : 'Cambiar a modo oscuro'}
+              title={isDark ? 'Modo claro' : 'Modo oscuro'}
+              className="inline-flex h-8 w-8 items-center justify-center rounded-xl bg-white/10 text-violet-100 transition hover:bg-white/20"
+            >
+              {isDark ? <Sun className="h-4 w-4 text-amber-300" /> : <Moon className="h-4 w-4" />}
+            </button>
+
+            {/* Estado de conexion con Prolog */}
+            <div className="hidden items-center gap-2 rounded-full bg-white/10 px-3 py-1.5 text-xs font-medium sm:inline-flex">
+              <span
+                className={`h-2 w-2 rounded-full ${
+                  apiOnline === true
+                    ? 'bg-emerald-400'
+                    : apiOnline === false
+                      ? 'bg-rose-400'
+                      : 'animate-pulse bg-amber-300'
+                }`}
+              />
+              <span>
+                {wakingStatus
+                  ? wakingStatus
+                  : apiOnline === true
+                    ? 'Prolog activo'
+                    : apiOnline === false
+                      ? 'Sin conexión'
+                      : 'Conectando...'}
+              </span>
+            </div>
           </div>
         </div>
       </header>
 
-      {/* Contenido principal en dos paneles */}
-      <main className="mx-auto grid max-w-7xl grid-cols-1 gap-6 px-4 py-6 sm:px-6 lg:grid-cols-12">
-        <div className="lg:col-span-5">
-          <ScriptEditor
-            script={script}
-            onChange={setScript}
-            onAnalyze={() => runAnalysis(script)}
-            onLoadValid={() => handleLoadPreset(VALID_STORY_PRESET, 'play')}
-            onLoadBroken={() => handleLoadPreset(BROKEN_STORY_PRESET, 'audit')}
-            isLoading={isLoading}
-            loadingLabel={wakingStatus}
-            syntaxError={syntaxError}
+      {/* Contenido principal */}
+      <main className="mx-auto max-w-7xl px-4 py-6 sm:px-6">
+        {mode === 'story' ? (
+          <StoryMode
+            catalog={catalog}
+            selectedStory={selectedStory}
+            onSelectStory={handleSelectStory}
+            game={game}
+            verification={verification}
+            visitedScenes={visitedScenes}
+            onChooseOption={handleChooseOption}
+            onUndo={handleUndo}
+            canUndo={history.length > 0}
+            onRestart={handleRestart}
+            onAskHint={handleAskHint}
+            hint={hint}
+            isAskingHint={isAskingHint}
+            isLoadingStory={isLoading}
+            isAdvancing={isAdvancing}
+            onOpenStudio={() => setMode('create')}
           />
-        </div>
+        ) : (
+          <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
+            <div className="lg:col-span-5">
+              <ScriptEditor
+                script={script}
+                onChange={setScript}
+                onAnalyze={() => runAnalysis(script)}
+                catalog={catalog}
+                selectedStoryId={selectedStoryId}
+                onSelectStory={handleSelectStory}
+                isLoading={isLoading}
+                loadingLabel={wakingStatus}
+                syntaxError={syntaxError}
+              />
+            </div>
 
-        <section className="flex flex-col rounded-2xl border border-slate-200 bg-white p-5 shadow-sm lg:col-span-7">
-          {/* Pestañas del panel derecho */}
-          <div className="mb-5 grid grid-cols-3 gap-2 rounded-xl bg-slate-100 p-1.5">
-            <button
-              type="button"
-              onClick={() => setActiveTab('play')}
-              className={`inline-flex items-center justify-center gap-2 rounded-lg px-3 py-2 text-xs font-bold transition sm:text-sm ${
-                activeTab === 'play'
-                  ? 'bg-violet-600 text-white shadow-xs'
-                  : 'text-slate-600 hover:text-violet-700'
-              }`}
-            >
-              <Gamepad2 className="h-4 w-4" />
-              Jugar
-            </button>
-
-            <button
-              type="button"
-              onClick={() => setActiveTab('map')}
-              className={`inline-flex items-center justify-center gap-2 rounded-lg px-3 py-2 text-xs font-bold transition sm:text-sm ${
-                activeTab === 'map'
-                  ? 'bg-teal-600 text-white shadow-xs'
-                  : 'text-slate-600 hover:text-teal-700'
-              }`}
-            >
-              <GitFork className="h-4 w-4" />
-              Mapa Visual
-            </button>
-
-            <button
-              type="button"
-              onClick={() => setActiveTab('audit')}
-              className={`inline-flex items-center justify-center gap-2 rounded-lg px-3 py-2 text-xs font-bold transition sm:text-sm ${
-                activeTab === 'audit'
-                  ? 'bg-rose-500 text-white shadow-xs'
-                  : 'text-slate-600 hover:text-rose-600'
-              }`}
-            >
-              <ShieldCheck className="h-4 w-4" />
-              <span>Auditoría</span>
-              {verification && (
-                <span
-                  className={`rounded-full px-1.5 py-0.5 text-[10px] font-extrabold ${
-                    activeTab === 'audit'
-                      ? 'bg-white/25 text-white'
-                      : anomalyCount > 0
-                        ? 'bg-rose-100 text-rose-700'
-                        : 'bg-emerald-100 text-emerald-700'
+            <section className="flex flex-col rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:p-5 lg:col-span-7 dark:border-violet-500/20 dark:bg-[#17102f]">
+              {/* Pestañas del Modo Crear */}
+              <div className="mb-5 grid grid-cols-3 gap-2 rounded-xl bg-slate-100 p-1.5 dark:bg-[#110b26]">
+                <button
+                  type="button"
+                  onClick={() => setCreateTab('play')}
+                  className={`inline-flex items-center justify-center gap-2 rounded-lg px-3 py-2 text-xs font-bold transition sm:text-sm ${
+                    createTab === 'play'
+                      ? 'bg-violet-600 text-white shadow-xs'
+                      : 'text-slate-600 hover:text-violet-700 dark:text-slate-300 dark:hover:text-white'
                   }`}
                 >
-                  {anomalyCount}
-                </span>
-              )}
-            </button>
+                  <Gamepad2 className="h-4 w-4" />
+                  Jugar
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => setCreateTab('map')}
+                  className={`inline-flex items-center justify-center gap-2 rounded-lg px-3 py-2 text-xs font-bold transition sm:text-sm ${
+                    createTab === 'map'
+                      ? 'bg-teal-600 text-white shadow-xs'
+                      : 'text-slate-600 hover:text-teal-700 dark:text-slate-300 dark:hover:text-white'
+                  }`}
+                >
+                  <GitFork className="h-4 w-4" />
+                  Mapa Visual
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => setCreateTab('audit')}
+                  className={`inline-flex items-center justify-center gap-2 rounded-lg px-3 py-2 text-xs font-bold transition sm:text-sm ${
+                    createTab === 'audit'
+                      ? 'bg-rose-500 text-white shadow-xs'
+                      : 'text-slate-600 hover:text-rose-600 dark:text-slate-300 dark:hover:text-white'
+                  }`}
+                >
+                  <ShieldCheck className="h-4 w-4" />
+                  <span>Auditoría</span>
+                  {verification && (
+                    <span
+                      className={`rounded-full px-1.5 py-0.5 text-[10px] font-extrabold ${
+                        createTab === 'audit'
+                          ? 'bg-white/25 text-white'
+                          : anomalyCount > 0
+                            ? 'bg-rose-100 text-rose-700 dark:bg-rose-500/30 dark:text-rose-200'
+                            : 'bg-emerald-100 text-emerald-700 dark:bg-emerald-500/30 dark:text-emerald-200'
+                      }`}
+                    >
+                      {anomalyCount}
+                    </span>
+                  )}
+                </button>
+              </div>
+
+              <div className="flex-1">
+                {createTab === 'play' && (
+                  <PlayPanel
+                    game={game}
+                    onChooseOption={handleChooseOption}
+                    onUndo={handleUndo}
+                    canUndo={history.length > 0}
+                    onRestart={handleRestart}
+                    isAdvancing={isAdvancing}
+                  />
+                )}
+
+                {createTab === 'map' && (
+                  <VisualMap
+                    graph={verification?.graph ?? null}
+                    currentScene={game?.scene ?? null}
+                    isDark={isDark}
+                  />
+                )}
+
+                {createTab === 'audit' && <AuditPanel report={verification} />}
+              </div>
+            </section>
           </div>
-
-          {/* Contenido de la pestaña activa */}
-          <div className="flex-1">
-            {activeTab === 'play' && (
-              <PlayPanel
-                game={game}
-                onChooseOption={handleChooseOption}
-                onRestart={handleRestart}
-                isAdvancing={isAdvancing}
-              />
-            )}
-
-            {activeTab === 'map' && (
-              <VisualMap graph={verification?.graph ?? null} currentScene={game?.scene ?? null} />
-            )}
-
-            {activeTab === 'audit' && <AuditPanel report={verification} />}
-          </div>
-        </section>
+        )}
       </main>
     </div>
   );
