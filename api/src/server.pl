@@ -1,3 +1,4 @@
+:- encoding(utf8).
 :- module(server, [
     start_server/0,
     start_server/1,
@@ -18,7 +19,7 @@
 :- use_module(engine).
 :- use_module(catalog).
 
-% habilita CORS globalmente para desarrollo local y despliegue web
+% habilita CORS globalmente 
 :- set_setting(http:cors, [*]).
 
 % rutas HTTP del servidor
@@ -30,12 +31,12 @@
 :- http_handler(root('api/advance'), handle_advance, []).
 :- http_handler(root('api/hint'),    handle_hint,    []).
 
-%  inicia el servidor en el puerto de la variable 8080
+%  inicia el servidor en el puerto PORT o 8080 
 start_server :-
     get_server_port(Port),
     start_server(Port).
 
-%  inicia el servidor HTTP nativo de SWI-Prolog en el puerto 
+%  inicia el servidor HTTP nativo de SWI-Prolog 
 start_server(Port) :-
     http_server(http_dispatch, [port(Port)]),
     format('~n==============================================~n', []),
@@ -46,18 +47,23 @@ start_server(Port) :-
     format('==============================================~n~n', []),
     flush_output.
 
-%  detiene el servidor HTTP si esta activo
+%  detiene el servidor HTTP si esta activo.
 stop_server :-
     get_server_port(Port),
     catch(http_stop_server(Port, []), _, true).
 
-%  arranca el servidor y mantiene el proceso activo 
+%  arranca el servidor y bloquea el hilo principal de forma pasiva hasta recibir 'quit'
 run_server :-
     start_server,
     at_halt(stop_server),
-    repeat,
-        sleep(1),
-        fail.
+    wait_for_shutdown.
+
+wait_for_shutdown :-
+    thread_get_message(Msg),
+    (   Msg == quit
+    ->  true
+    ;   wait_for_shutdown
+    ).
 
 get_server_port(Port) :-
     (   getenv('PORT', PortAtom),

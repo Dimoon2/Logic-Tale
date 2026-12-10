@@ -1,3 +1,5 @@
+:- encoding(utf8).
+
 :- module(verifier, [
     verify_story/1,             % -ReportDict
     reachable_states/1,         % -States

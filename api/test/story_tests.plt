@@ -1,3 +1,5 @@
+:- encoding(utf8).
+
 :- begin_tests(logic_tale).
 
 :- use_module('../src/parser').

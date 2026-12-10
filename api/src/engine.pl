@@ -1,3 +1,5 @@
+:- encoding(utf8).
+
 :- module(engine, [
     start_game/1,           % -GameStateDict
     evaluate_scene/3,       % +SceneId, +InventoryIn, -GameStateDict

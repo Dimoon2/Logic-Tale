@@ -1,3 +1,5 @@
+:- encoding(utf8).
+
 :- module(parser, [
     parse_story/2,          % +Texto, -Resultado (ok | error(Mensaje))
     parse_story_file/2,     % +RutaArchivo, -Resultado
