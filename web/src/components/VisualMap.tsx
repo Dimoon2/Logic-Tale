@@ -34,8 +34,8 @@ interface SceneNodeData extends Record<string, unknown> {
 
 type SceneFlowNode = Node<SceneNodeData, 'sceneNode'>;
 
-const NODE_WIDTH = 220;
-const NODE_HEIGHT = 86;
+const NODE_WIDTH = 240;
+const NODE_HEIGHT = 126;
 
 const KIND_STYLES: Record<
   NodeKind | 'missing',
@@ -45,58 +45,63 @@ const KIND_STYLES: Record<
     badge: 'bg-violet-600 text-white',
     label: 'Inicio',
     border: 'border-violet-500',
-    bg: 'bg-violet-50 dark:bg-violet-950/70',
+    bg: 'bg-violet-50 dark:bg-violet-950/80',
   },
   ending: {
     badge: 'bg-emerald-600 text-white',
     label: 'Final válido',
     border: 'border-emerald-500',
-    bg: 'bg-emerald-50 dark:bg-emerald-950/60',
+    bg: 'bg-emerald-50 dark:bg-emerald-950/75',
   },
   unreachable: {
     badge: 'bg-rose-600 text-white',
     label: 'Inalcanzable',
     border: 'border-rose-500',
-    bg: 'bg-rose-50 dark:bg-rose-950/60',
+    bg: 'bg-rose-50 dark:bg-rose-950/75',
   },
   impossible_ending: {
     badge: 'bg-rose-600 text-white',
     label: 'Final imposible',
     border: 'border-rose-500',
-    bg: 'bg-rose-50 dark:bg-rose-950/60',
+    bg: 'bg-rose-50 dark:bg-rose-950/75',
   },
   dead_end: {
     badge: 'bg-amber-500 text-slate-950',
     label: 'Sin salida',
     border: 'border-amber-500',
-    bg: 'bg-amber-50 dark:bg-amber-950/60',
+    bg: 'bg-amber-50 dark:bg-amber-950/75',
   },
   loop: {
     badge: 'bg-amber-500 text-slate-950',
-    label: 'Bucle inevitable',
+    label: 'Bucle',
     border: 'border-amber-500',
-    bg: 'bg-amber-50 dark:bg-amber-950/60',
+    bg: 'bg-amber-50 dark:bg-amber-950/75',
   },
   normal: {
     badge: 'bg-slate-600 text-white dark:bg-slate-700',
     label: 'Escena',
-    border: 'border-slate-300 dark:border-violet-500/35',
+    border: 'border-slate-300 dark:border-violet-500/40',
     bg: 'bg-white dark:bg-[#1c1438]',
   },
   missing: {
     badge: 'bg-rose-600 text-white',
     label: 'No declarada',
     border: 'border-dashed border-rose-500',
-    bg: 'bg-rose-50 dark:bg-rose-950/40',
+    bg: 'bg-rose-50 dark:bg-rose-950/50',
   },
 };
+
+function truncateLabel(text: string, maxLen = 22): string {
+  if (text.length <= maxLen) return text;
+  return `${text.slice(0, maxLen - 1)}…`;
+}
 
 function SceneFlowNode({ data }: NodeProps<SceneFlowNode>) {
   const style = KIND_STYLES[data.kind];
 
   return (
     <div
-      className={`w-[220px] rounded-xl border-2 px-3 py-2.5 shadow-sm transition ${style.border} ${style.bg} ${
+      className={`w-[240px] overflow-hidden rounded-xl border-2 px-3 py-2.5 shadow-sm transition ${style.border} ${style.bg} ${
         data.isCurrent ? 'ring-4 ring-amber-400/80 shadow-lg' : ''
       }`}
     >
@@ -107,7 +112,7 @@ function SceneFlowNode({ data }: NodeProps<SceneFlowNode>) {
       />
 
       <div className="flex items-center justify-between gap-2">
-        <span className="truncate font-mono text-xs font-bold text-slate-900 dark:text-white">
+        <span className="min-w-0 flex-1 truncate font-mono text-xs font-bold text-slate-900 dark:text-white">
           {data.id}
         </span>
         <span className={`shrink-0 rounded-full px-2 py-0.5 text-[10px] font-bold ${style.badge}`}>
@@ -116,17 +121,17 @@ function SceneFlowNode({ data }: NodeProps<SceneFlowNode>) {
       </div>
 
       {data.ending_title && (
-        <p className="mt-1 truncate text-[11px] font-semibold text-emerald-700 dark:text-emerald-300">
+        <p className="mt-1.5 truncate text-[11px] font-semibold text-emerald-700 dark:text-emerald-300">
           🏁 {data.ending_title}
         </p>
       )}
 
       {(data.grants.length > 0 || data.requires.length > 0) && (
-        <div className="mt-1.5 flex flex-wrap gap-1">
+        <div className="mt-2 flex flex-wrap gap-1">
           {data.grants.map((item) => (
             <span
               key={`g-${item}`}
-              className="rounded-md bg-teal-100 px-1.5 py-0.5 text-[10px] font-semibold text-teal-800 dark:bg-teal-900/50 dark:text-teal-200"
+              className="max-w-full truncate rounded-md bg-teal-100 px-1.5 py-0.5 text-[10px] font-semibold text-teal-800 dark:bg-teal-900/60 dark:text-teal-200"
             >
               +{getItemEmoji(item)} {formatItemName(item)}
             </span>
@@ -134,7 +139,7 @@ function SceneFlowNode({ data }: NodeProps<SceneFlowNode>) {
           {data.requires.map((item) => (
             <span
               key={`r-${item}`}
-              className="rounded-md bg-amber-100 px-1.5 py-0.5 text-[10px] font-semibold text-amber-900 dark:bg-amber-900/50 dark:text-amber-200"
+              className="max-w-full truncate rounded-md bg-amber-100 px-1.5 py-0.5 text-[10px] font-semibold text-amber-900 dark:bg-amber-900/60 dark:text-amber-200"
             >
               🔒 {formatItemName(item)}
             </span>
@@ -156,10 +161,17 @@ const nodeTypes = { sceneNode: SceneFlowNode };
 function buildLayoutedElements(
   graph: VerificationReport['graph'],
   currentScene: string | null,
+  isDark: boolean,
 ): { nodes: SceneFlowNode[]; edges: Edge[] } {
   const dagreGraph = new dagre.graphlib.Graph();
   dagreGraph.setDefaultEdgeLabel(() => ({}));
-  dagreGraph.setGraph({ rankdir: 'TB', nodesep: 45, ranksep: 85 });
+  dagreGraph.setGraph({
+    rankdir: 'TB',
+    nodesep: 95,
+    ranksep: 145,
+    marginx: 30,
+    marginy: 30,
+  });
 
   const allNodes: SceneFlowNode[] = graph.nodes.map((node: GraphNode) => ({
     id: node.id,
@@ -198,7 +210,13 @@ function buildLayoutedElements(
   }
 
   for (const node of allNodes) {
-    dagreGraph.setNode(node.id, { width: NODE_WIDTH, height: NODE_HEIGHT });
+    const extraHeight =
+      (node.data.grants.length + node.data.requires.length > 0 ? 22 : 0) +
+      (node.data.ending_title ? 16 : 0);
+    dagreGraph.setNode(node.id, {
+      width: NODE_WIDTH,
+      height: NODE_HEIGHT + extraHeight,
+    });
   }
 
   const flowEdges: Edge[] = graph.edges.map((edge, idx) => {
@@ -210,11 +228,11 @@ function buildLayoutedElements(
       id: `e-${edge.from}-${edge.to}-${idx}`,
       source: edge.from,
       target: edge.to,
-      label: `${edge.label}${reqSuffix}`,
+      label: `${truncateLabel(edge.label)}${reqSuffix}`,
       animated: isFromCurrent && !edge.broken,
       markerEnd: {
         type: MarkerType.ArrowClosed,
-        color: edge.broken ? '#e11d48' : isFromCurrent ? '#f59e0b' : '#7c3aed',
+        color: edge.broken ? '#e11d48' : isFromCurrent ? '#f59e0b' : '#8b5cf6',
       },
       style: {
         stroke: edge.broken ? '#e11d48' : isFromCurrent ? '#f59e0b' : '#8b5cf6',
@@ -224,11 +242,11 @@ function buildLayoutedElements(
       labelStyle: {
         fontSize: 10,
         fontWeight: 600,
-        fill: '#475569',
+        fill: isDark ? '#e2e8f0' : '#334155',
       },
       labelBgStyle: {
-        fill: '#ffffff',
-        fillOpacity: 0.88,
+        fill: isDark ? '#1a1236' : '#ffffff',
+        fillOpacity: 0.92,
       },
       labelBgPadding: [6, 3],
       labelBgBorderRadius: 6,
@@ -256,8 +274,8 @@ export function VisualMap({ graph, currentScene, isDark }: VisualMapProps) {
 
   const initial = useMemo(() => {
     if (!graph) return { nodes: [], edges: [] };
-    return buildLayoutedElements(graph, currentScene);
-  }, [graph, currentScene]);
+    return buildLayoutedElements(graph, currentScene, isDark);
+  }, [graph, currentScene, isDark]);
 
   const [nodes, setNodes, onNodesChange] = useNodesState<SceneFlowNode>(initial.nodes);
   const [edges, setEdges, onEdgesChange] = useEdgesState(initial.edges);
@@ -270,15 +288,19 @@ export function VisualMap({ graph, currentScene, isDark }: VisualMapProps) {
 
   if (!graph) {
     return (
-      <div className="flex h-[420px] items-center justify-center rounded-xl border border-dashed border-slate-300 bg-slate-50/70 p-8 text-center text-sm text-slate-500 dark:border-violet-500/25 dark:bg-white/[0.02] dark:text-slate-400">
+      <div className="flex flex-1 min-h-[460px] items-center justify-center rounded-xl border border-dashed border-slate-300 bg-slate-50/70 p-8 text-center text-sm text-slate-500 dark:border-violet-500/25 dark:bg-white/[0.02] dark:text-slate-400">
         Analiza un guion para generar su grafo interactivo.
       </div>
     );
   }
 
+  const outgoingFromSelected = selectedNode
+    ? graph.edges.filter((e) => e.from === selectedNode.id)
+    : [];
+
   return (
-    <div className="flex flex-col gap-3">
-      <div className="h-[460px] w-full overflow-hidden rounded-2xl border border-slate-200 bg-slate-50 dark:border-violet-500/25 dark:bg-[#110b26]">
+    <div className="flex flex-1 flex-col gap-3">
+      <div className="h-[520px] w-full flex-1 overflow-hidden rounded-2xl border border-slate-200 bg-slate-50 lg:min-h-[calc(100vh-260px)] dark:border-violet-500/25 dark:bg-[#110b26]">
         <ReactFlow
           nodes={nodes}
           edges={edges}
@@ -287,8 +309,8 @@ export function VisualMap({ graph, currentScene, isDark }: VisualMapProps) {
           nodeTypes={nodeTypes}
           forceColorMode={isDark ? 'dark' : 'light'}
           fitView
-          fitViewOptions={{ padding: 32 }}
-          minZoom={0.25}
+          fitViewOptions={{ padding: 36 }}
+          minZoom={0.2}
           maxZoom={1.8}
           nodesConnectable={false}
           onNodeClick={(_, node) => setSelectedNode(node.data)}
@@ -312,20 +334,32 @@ export function VisualMap({ graph, currentScene, isDark }: VisualMapProps) {
       </div>
 
       {selectedNode && (
-        <div className="animate-fade-slide flex flex-wrap items-center justify-between gap-2 rounded-xl border border-violet-200 bg-violet-50/80 px-4 py-2.5 text-xs dark:border-violet-500/30 dark:bg-violet-950/40">
-          <div>
-            <span className="font-bold text-violet-950 dark:text-violet-100">
-              Escena seleccionada: <code className="font-mono">{selectedNode.id}</code>
-            </span>
-            {selectedNode.ending_title && (
-              <span className="ml-2 text-emerald-700 dark:text-emerald-300">
-                · Final: {selectedNode.ending_title}
+        <div className="animate-fade-slide rounded-xl border border-violet-200 bg-violet-50/80 px-4 py-3 text-xs dark:border-violet-500/30 dark:bg-violet-950/40">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <span className="font-bold text-violet-950 dark:text-violet-100">
+                Escena seleccionada: <code className="font-mono">{selectedNode.id}</code>
               </span>
-            )}
+              {selectedNode.ending_title && (
+                <span className="ml-2 text-emerald-700 dark:text-emerald-300">
+                  · Final: {selectedNode.ending_title}
+                </span>
+              )}
+            </div>
+            <span className="text-[11px] font-medium text-slate-600 dark:text-slate-300">
+              Arrastra nodos o usa zoom con la rueda
+            </span>
           </div>
-          <span className="text-[11px] font-medium text-slate-600 dark:text-slate-300">
-            Puedes arrastrar los nodos o usar la rueda del ratón para hacer zoom
-          </span>
+
+          {outgoingFromSelected.length > 0 && (
+            <ul className="mt-2 space-y-1 text-[11px] text-slate-700 dark:text-slate-300">
+              {outgoingFromSelected.map((e, i) => (
+                <li key={`${e.to}-${i}`}>
+                  → <strong>{e.label}</strong> (<code className="font-mono">{e.to}</code>)
+                </li>
+              ))}
+            </ul>
+          )}
         </div>
       )}
 

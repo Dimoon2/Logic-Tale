@@ -25,6 +25,9 @@ import type {
 type AppMode = 'story' | 'create';
 type CreateTab = 'play' | 'map' | 'audit';
 
+const MAX_HINTS = 3;
+const DEFAULT_STORY_ID = 'misterio-expreso-de-medianoche';
+
 const FALLBACK_CATALOG: StoryCatalogItem[] = [
   {
     id: 'valid-adventure',
@@ -51,12 +54,13 @@ export function App() {
   const [createTab, setCreateTab] = useState<CreateTab>('play');
 
   const [isDark, setIsDark] = useState<boolean>(() => {
-    if (typeof window === 'undefined') return false;
-    return localStorage.getItem('logic-tale-theme') === 'dark';
+    if (typeof window === 'undefined') return true;
+    const saved = localStorage.getItem('logic-tale-theme');
+    return saved ? saved === 'dark' : true;
   });
 
   const [catalog, setCatalog] = useState<StoryCatalogItem[]>(FALLBACK_CATALOG);
-  const [selectedStoryId, setSelectedStoryId] = useState<string>('valid-adventure');
+  const [selectedStoryId, setSelectedStoryId] = useState<string>(DEFAULT_STORY_ID);
   const [script, setScript] = useState<string>(VALID_STORY_PRESET);
 
   const [verification, setVerification] = useState<VerificationReport | null>(null);
@@ -66,6 +70,7 @@ export function App() {
   const [visitedScenes, setVisitedScenes] = useState<string[]>([]);
 
   const [hint, setHint] = useState<HintData | null>(null);
+  const [hintsRemaining, setHintsRemaining] = useState<number>(MAX_HINTS);
   const [isAskingHint, setIsAskingHint] = useState<boolean>(false);
 
   const [syntaxError, setSyntaxError] = useState<string | null>(null);
@@ -90,6 +95,7 @@ export function App() {
       setSyntaxError(null);
       setWakingStatus(null);
       setHint(null);
+      setHintsRemaining(MAX_HINTS);
       try {
         const data = await analyzeStory(storyText, handleWaking);
         setApiOnline(true);
@@ -117,7 +123,7 @@ export function App() {
     [handleWaking],
   );
 
-  // Carga inicial: obtiene el catalogo dinamico de stories/ y arranca la primera historia valida
+  // Carga inicial: prioriza Asesinato en el Expreso de Medianoche
   useEffect(() => {
     let mounted = true;
     (async () => {
@@ -125,16 +131,22 @@ export function App() {
         const catRes = await fetchStories(handleWaking);
         if (mounted && catRes.ok && catRes.stories && catRes.stories.length > 0) {
           setCatalog(catRes.stories);
-          const firstValid = catRes.stories.find((s) => !s.has_errors) || catRes.stories[0];
-          setSelectedStoryId(firstValid.id);
-          setScript(firstValid.script);
-          await runAnalysis(firstValid.script);
+          const defaultStory =
+            catRes.stories.find((s) => s.id === DEFAULT_STORY_ID) ||
+            catRes.stories.find((s) => s.title.toLowerCase().includes('expreso de medianoche')) ||
+            catRes.stories.find((s) => !s.has_errors) ||
+            catRes.stories[0];
+
+          setSelectedStoryId(defaultStory.id);
+          setScript(defaultStory.script);
+          await runAnalysis(defaultStory.script);
           return;
         }
       } catch {
-        // Si falla el catalogo, analizamos el preset local como respaldo
+        // Respaldo offline si el servidor no responde
       }
       if (mounted) {
+        setSelectedStoryId('valid-adventure');
         await runAnalysis(VALID_STORY_PRESET);
       }
     })();
@@ -197,6 +209,7 @@ export function App() {
 
   const handleRestart = () => {
     setHint(null);
+    setHintsRemaining(MAX_HINTS);
     setHistory([]);
     if (initialGame) {
       setGame(initialGame);
@@ -207,7 +220,7 @@ export function App() {
   };
 
   const handleAskHint = async () => {
-    if (!game) return;
+    if (!game || hintsRemaining <= 0) return;
     setIsAskingHint(true);
     try {
       const res = await requestHint(
@@ -220,6 +233,7 @@ export function App() {
       );
       if (res.ok && res.hint) {
         setHint(res.hint);
+        setHintsRemaining((prev) => Math.max(0, prev - 1));
       }
     } catch {
       setHint({
@@ -243,10 +257,10 @@ export function App() {
     : 0;
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-slate-100 via-violet-50/40 to-slate-100 transition-colors dark:from-[#0c071b] dark:via-[#120b28] dark:to-[#0c071b]">
-      {/* Barra superior */}
+    <div className="flex min-h-screen flex-col bg-gradient-to-br from-slate-100 via-violet-50/40 to-slate-100 transition-colors dark:from-[#0c071b] dark:via-[#120b28] dark:to-[#0c071b]">
+      {/* Barra superior a pantalla completa */}
       <header className="sticky top-0 z-30 border-b border-violet-950/20 bg-[#251359]/95 text-white shadow-sm backdrop-blur-md dark:border-violet-500/20 dark:bg-[#130b2b]/95">
-        <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-3 px-4 py-3.5 sm:px-6">
+        <div className="flex w-full flex-wrap items-center justify-between gap-3 px-4 py-3 sm:px-6 lg:px-8">
           <div className="flex items-center gap-3">
             <img
               src="./favicon.svg"
@@ -329,8 +343,8 @@ export function App() {
         </div>
       </header>
 
-      {/* Contenido principal */}
-      <main className="mx-auto max-w-7xl px-4 py-6 sm:px-6">
+      {/* Contenido principal a pantalla completa */}
+      <main className="flex w-full flex-1 flex-col px-4 py-5 sm:px-6 lg:px-8">
         {mode === 'story' ? (
           <StoryMode
             catalog={catalog}
@@ -345,14 +359,16 @@ export function App() {
             onRestart={handleRestart}
             onAskHint={handleAskHint}
             hint={hint}
+            hintsRemaining={hintsRemaining}
+            maxHints={MAX_HINTS}
             isAskingHint={isAskingHint}
             isLoadingStory={isLoading}
             isAdvancing={isAdvancing}
             onOpenStudio={() => setMode('create')}
           />
         ) : (
-          <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
-            <div className="lg:col-span-5">
+          <div className="grid flex-1 grid-cols-1 gap-5 lg:grid-cols-12">
+            <div className="flex flex-col lg:col-span-5">
               <ScriptEditor
                 script={script}
                 onChange={setScript}
@@ -422,7 +438,7 @@ export function App() {
                 </button>
               </div>
 
-              <div className="flex-1">
+              <div className="flex flex-1 flex-col">
                 {createTab === 'play' && (
                   <PlayPanel
                     game={game}

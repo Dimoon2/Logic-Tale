@@ -32,7 +32,6 @@ function highlightLine(line: string, lineIndex: number): ReactNode[] {
   while (i < line.length) {
     const ch = line[i];
 
-    // Comentario % hasta fin de linea
     if (ch === '%') {
       nodes.push(
         <span key={`${lineIndex}-${tokenKey++}`} className="italic text-slate-400/75">
@@ -42,7 +41,6 @@ function highlightLine(line: string, lineIndex: number): ReactNode[] {
       break;
     }
 
-    // Cadena entre comillas '...' o "..."
     if (ch === '\'' || ch === '"') {
       const quote = ch;
       let j = i + 1;
@@ -66,7 +64,6 @@ function highlightLine(line: string, lineIndex: number): ReactNode[] {
       continue;
     }
 
-    // Palabra / identificador
     if (/[a-zA-Z_]/.test(ch)) {
       let j = i + 1;
       while (j < line.length && /[a-zA-Z0-9_]/.test(line[j])) {
@@ -91,7 +88,6 @@ function highlightLine(line: string, lineIndex: number): ReactNode[] {
       continue;
     }
 
-    // Puntuacion de sintaxis
     if ('(),.'.includes(ch)) {
       nodes.push(
         <span key={`${lineIndex}-${tokenKey++}`} className="text-sky-300">
@@ -102,7 +98,6 @@ function highlightLine(line: string, lineIndex: number): ReactNode[] {
       continue;
     }
 
-    // Espacios u otros caracteres
     let j = i + 1;
     while (j < line.length && !'%\'"(),.'.includes(line[j]) && !/[a-zA-Z_]/.test(line[j])) {
       j++;
@@ -186,8 +181,7 @@ export function ScriptEditor({
 
   return (
     <>
-      <section className="flex flex-col rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:p-5 dark:border-violet-500/20 dark:bg-[#17102f]">
-        {/* Cabecera del editor */}
+      <section className="flex flex-1 flex-col rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:p-5 dark:border-violet-500/20 dark:bg-[#17102f]">
         <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-2">
             <span className="h-2.5 w-2.5 rounded-full bg-violet-600 dark:bg-violet-400" />
@@ -239,7 +233,6 @@ export function ScriptEditor({
           </div>
         </div>
 
-        {/* Selector de plantilla / historia del catalogo */}
         {catalog.length > 0 && (
           <div className="mb-3">
             <label
@@ -267,9 +260,8 @@ export function ScriptEditor({
           </div>
         )}
 
-        {/* Area de codigo con numeros de linea y resaltado de sintaxis */}
-        <div className="relative flex h-[390px] overflow-hidden rounded-xl border border-slate-800 bg-[#140c33] shadow-inner focus-within:border-violet-400 focus-within:ring-2 focus-within:ring-violet-400/30">
-          {/* Numeros de linea */}
+        {/* Editor amplio a pantalla completa */}
+        <div className="relative flex min-h-[460px] flex-1 overflow-hidden rounded-xl border border-slate-800 bg-[#140c33] shadow-inner focus-within:border-violet-400 focus-within:ring-2 focus-within:ring-violet-400/30 lg:min-h-[calc(100vh-305px)]">
           <div
             ref={gutterRef}
             aria-hidden="true"
@@ -280,7 +272,6 @@ export function ScriptEditor({
             ))}
           </div>
 
-          {/* Contenedor superpuesto pre + textarea */}
           <div className="relative flex-1 overflow-hidden">
             <pre
               ref={preRef}
@@ -307,7 +298,6 @@ export function ScriptEditor({
           </div>
         </div>
 
-        {/* Error de sintaxis */}
         {syntaxError && (
           <div
             role="alert"
@@ -321,7 +311,6 @@ export function ScriptEditor({
           </div>
         )}
 
-        {/* Boton principal de analisis */}
         <button
           type="button"
           onClick={onAnalyze}
