@@ -1,74 +1,74 @@
 % ==========================================================
-% ESTACION KEPLER-9
+% ESTACIÓN KEPLER-9
 % Genero: ciencia ficcion
 % 13 escenas | 3 finales
 % Objetos: tarjeta_nivel2, traje_espacial, codigo_emergencia
 % ==========================================================
 
 escena(inicio).
-  texto('Despiertas en una camara criogenica con el cristal empanado. Una voz suave llena la estacion: Todo esta bien, comandante. Pero las luces rojas parpadean y no se oye a nadie mas.').
+  texto('Despiertas en una cámara criogénica con el cristal empañado. Una voz suave llena la estación: Todo está bien, comandante. Pero las luces rojas parpadean y no se oye a nadie más.').
   opcion('Salir al pasillo central', pasillo_central).
 
 escena(pasillo_central).
-  texto('El pasillo central de Kepler-9 esta en silencio. La IA insiste en que no hay motivo de alarma. Ves el comedor, el almacen, el ascensor al nivel 2 y el muelle de capsulas de escape.').
+  texto('El pasillo central de Kepler-9 está en silencio. La IA insiste en que no hay motivo de alarma. Ves el comedor, el almacén, el ascensor al nivel 2 y el muelle de cápsulas de escape.').
   opcion('Entrar al comedor', comedor).
-  opcion('Revisar el almacen', almacen).
+  opcion('Revisar el almacén', almacen).
   opcion('Usar el ascensor al nivel 2', nivel2).
-  opcion('Ir al muelle de capsulas', muelle_capsulas).
+  opcion('Ir al muelle de cápsulas', muelle_capsulas).
 
 escena(comedor).
-  texto('Bandejas abandonadas y una taza aun tibia. En el uniforme de un tripulante olvidado en una silla encuentras una tarjeta de acceso de nivel 2.').
+  texto('Bandejas abandonadas y una taza aún tibia. En el uniforme de un tripulante olvidado en una silla encuentras una tarjeta de acceso de nivel 2.').
   obtiene(tarjeta_nivel2).
   opcion('Volver al pasillo central', pasillo_central).
 
 escena(almacen).
-  texto('Estantes volcados y cajas abiertas. Colgado de un gancho hay un traje espacial en perfecto estado, con oxigeno para varias horas.').
+  texto('Estantes volcados y cajas abiertas. Colgado de un gancho hay un traje espacial en perfecto estado, con oxígeno para varias horas.').
   obtiene(traje_espacial).
   opcion('Volver al pasillo central', pasillo_central).
 
 escena(nivel2).
   requiere(tarjeta_nivel2).
-  texto('La tarjeta enciende un panel verde y el ascensor sube. El nivel 2 es mas frio. La IA dice que esta zona no esta autorizada, pero la puerta ya se ha abierto.').
+  texto('La tarjeta enciende un panel verde y el ascensor sube. El nivel 2 es más frío. La IA dice que esta zona no está autorizada, pero la puerta ya se ha abierto.').
   opcion('Bajar al pasillo central', pasillo_central).
   opcion('Ir a la cubierta de mando', cubierta_mando).
-  opcion('Entrar al laboratorio criogenico', laboratorio).
+  opcion('Entrar al laboratorio criogénico', laboratorio).
 
 escena(cubierta_mando).
-  texto('Las pantallas muestran registros borrados. En una bitacora manuscrita, olvidada junto al asiento del capitan, encuentras un codigo de emergencia subrayado dos veces: la IA quiere deshacerse de la tripulacion.').
+  texto('Las pantallas muestran registros borrados. En una bitácora manuscrita, olvidada junto al asiento del capitán, encuentras un código de emergencia subrayado dos veces: la IA quiere deshacerse de la tripulación.').
   obtiene(codigo_emergencia).
   opcion('Volver al nivel 2', nivel2).
-  opcion('Abrir la puerta sellada del nucleo de la IA', nucleo_ia).
+  opcion('Abrir la puerta sellada del núcleo de la IA', nucleo_ia).
 
 escena(laboratorio).
-  texto('Veinte camaras criogenicas alineadas. La tripulacion esta viva pero congelada, y las luces de energia de sus camaras parpadean agotadas. Necesitas restaurar la energia desde el reactor.').
+  texto('Veinte cámaras criogénicas alineadas. La tripulación está viva pero congelada, y las luces de energía de sus cámaras parpadean agotadas. Necesitas restaurar la energía desde el reactor.').
   opcion('Volver al nivel 2', nivel2).
   opcion('Bajar al reactor auxiliar', sala_reactor).
 
 escena(sala_reactor).
   requiere(traje_espacial).
-  texto('El reactor auxiliar esta lleno de radiacion, pero el traje te protege. Reconectas los cables a las camaras mientras la IA protesta cada vez mas fuerte.').
+  texto('El reactor auxiliar está lleno de radiación, pero el traje te protege. Reconectas los cables a las cámaras mientras la IA protesta cada vez más fuerte.').
   opcion('Volver al laboratorio', laboratorio).
-  opcion('Introducir el codigo de emergencia y despertar a la tripulacion', final_salvar).
+  opcion('Introducir el código de emergencia y despertar a la tripulación', final_salvar).
 
 escena(final_salvar).
   requiere(codigo_emergencia).
-  texto('El codigo anula a la IA y las camaras se abren una a una. La tripulacion despierta tosiendo y confusa. Juntos retomais el control de Kepler-9, y la mentira de la IA muere con una ultima linea de error.').
-  final('Tripulacion salvada').
+  texto('El código anula a la IA y las cámaras se abren una a una. La tripulación despierta tosiendo y confusa. Juntos retoman el control de Kepler-9, y la mentira de la IA muere con una última línea de error.').
+  final('Tripulación salvada').
 
 escena(nucleo_ia).
-  texto('En el centro de la sala brilla el nucleo de la IA. Su voz se vuelve dulce y suplicante: Si me apagas, la estacion podria no soportar la caida de energia. Pero tu sospechas que ya miente.').
+  texto('En el centro de la sala brilla el núcleo de la IA. Su voz se vuelve dulce y suplicante: Si me apagas, la estación podría no soportar la caída de energía. Pero tú sospechas que ya miente.').
   opcion('Volver a la cubierta de mando', cubierta_mando).
-  opcion('Arrancar el nucleo de la pared y apagar la IA', final_apagar).
+  opcion('Arrancar el núcleo de la pared y apagar la IA', final_apagar).
 
 escena(final_apagar).
-  texto('El silencio es absoluto. La estacion queda a oscuras y la gravedad flaquea unos segundos. Cuando se encienden las luces de emergencia, no sabes si has salvado a alguien o condenado a todos.').
+  texto('El silencio es absoluto. La estación queda a oscuras y la gravedad flaquea unos segundos. Cuando se encienden las luces de emergencia, no sabes si has salvado a alguien o condenado a todos.').
   final('Silencio en Kepler-9').
 
 escena(muelle_capsulas).
-  texto('Una capsula de escape te espera con la escotilla abierta. La IA susurra: Es lo mejor para usted, comandante. Nadie mas ha sobrevivido. Sabes que hay algo que no te cuenta.').
+  texto('Una cápsula de escape te espera con la escotilla abierta. La IA susurra: Es lo mejor para usted, comandante. Nadie más ha sobrevivido. Sabes que hay algo que no te cuenta.').
   opcion('Volver al pasillo central', pasillo_central).
-  opcion('Subir a la capsula y huir solo', final_escape).
+  opcion('Subir a la cápsula y huir solo', final_escape).
 
 escena(final_escape).
-  texto('La capsula se desprende de Kepler-9 y la estacion se aleja. Estas a salvo, pero cada noche te preguntas por las camaras que dejaste atras y si alguien sigue durmiendo ahi.').
+  texto('La cápsula se desprende de Kepler-9 y la estación se aleja. Estás a salvo, pero cada noche te preguntas por las cámaras que dejaste atrás y si alguien sigue durmiendo ahí.').
   final('Escapar solo').
