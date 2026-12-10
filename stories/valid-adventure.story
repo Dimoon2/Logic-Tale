@@ -1,7 +1,8 @@
-% Historia principal completa y jugable
-% Incluye exploracion, recoleccion de objetos, requisitos y 2 finales validos
+% @titulo: El Faro de la Niebla 
+% @genero: aventura / misterio
 
 escena(inicio).
+
   texto('Despiertas frente a las ruinas de un antiguo faro. El viento agita la maleza y ves un sendero hacia la playa y una puerta entreabierta.').
   opcion('Explorar la playa rocosa', playa).
   opcion('Entrar a la planta baja del faro', vestibulo).

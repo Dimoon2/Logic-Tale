@@ -1,4 +1,3 @@
-<<<<<<< HEAD
 # 🎭 Logic Tale
 ### Estudio Web de Historias Interactivas con Verificador Lógico de Tramas
 

@@ -1,5 +1,5 @@
-% Guion con errores logicos intencionales para demostrar el verificador
-% Contiene: 1 escena inalcanzable, 1 final imposible, 1 callejon sin salida, 1 bucle inevitable y 1 ruta valida
+% @titulo: El Sendero Maldito (Errores) 
+% @genero: aventura
 
 escena(inicio).
   texto('Te encuentras en la entrada de un sendero bifurcado al anochecer.').
