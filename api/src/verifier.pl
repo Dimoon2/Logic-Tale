@@ -3,11 +3,14 @@
 :- module(verifier, [
     verify_story/1,             % -ReportDict
     reachable_states/1,         % -States
-    valid_transition/3          % +State, -Label, -NextState
+    valid_transition/3,         % +State, -Label, -NextState
+    bfs_find_path/4             % +StartState, :GoalPred, -Steps, -EndState
 ]).
 
 :- use_module(library(lists)).
 :- use_module(parser).
+
+:- meta_predicate bfs_find_path(+, 1, -, -).
 
 %  --> ejecuta la auditoria logica completa sobre la historia cargada en parser
 %  <-- devuelve un diccionario con anomalias, rutas de solucion y grafo visual
@@ -54,7 +57,7 @@ verify_story(Report) :-
 % ESPACIO DE ESTADOS Y TRANSICIONES: state(EscenaActual, InventarioOrdenado)
 % ============================================================================
 
-%  construye el estado inicial 
+%  construye el estado inicial
 initial_state(state(inicio, InitInv)) :-
     scene_inventory_after(inicio, [], InitInv).
 
@@ -69,14 +72,14 @@ can_enter_scene(SceneId, Inventory) :-
     scene(SceneId),
     forall(scene_requires(SceneId, Req), memberchk(Req, Inventory)).
 
-%  genera transiciones validas desde state(From, Inv) hacia state(To, NextInv).
+%  genera transiciones validas desde state(From, Inv) hacia state(To, NextInv)
 valid_transition(state(From, Inv), Label, state(To, NextInv)) :-
     \+ scene_ending(From, _),
     scene_option(From, Label, To),
     can_enter_scene(To, Inv),
     scene_inventory_after(To, Inv, NextInv).
 
-%  hace un BFS a todos los estados alcanzables desde el inicio 
+%  explora por anchura (BPA) todos los estados alcanzables desde el inicio con poda de ciclos
 reachable_states(Reachable) :-
     initial_state(Init),
     bfs_explore([Init], [Init], Reachable).
@@ -91,6 +94,38 @@ bfs_explore([State|Queue], Visited, Reachable) :-
     append(Visited, NewStates, Visited1),
     append(Queue, NewStates, Queue1),
     bfs_explore(Queue1, Visited1, Reachable).
+
+% ============================================================================
+% BUSQUEDA GENERICA EN ANCHURA (METAPROGRAMACION CON call/2)
+% ============================================================================
+
+%  busca el camino mas corto desde StartState hasta el primer estado que
+%  satisfaga el metapredicado GoalPred mediante call(GoalPred, State)
+bfs_find_path(StartState, GoalPred, Steps, EndState) :-
+    bfs_search([node(StartState, [])], [StartState], GoalPred, RevSteps, EndState),
+    reverse(RevSteps, Steps).
+
+bfs_search([node(State, RevSteps)|_], _, GoalPred, RevSteps, State) :-
+    call(GoalPred, State),
+    !.
+bfs_search([node(State, RevSteps)|Queue], Visited, GoalPred, Steps, EndState) :-
+    State = state(From, _),
+    findall(node(NextState, [step(From, Label, To)|RevSteps]), (
+        valid_transition(State, Label, NextState),
+        NextState = state(To, _),
+        \+ memberchk(NextState, Visited)
+    ), RawChildren),
+    dedup_children(RawChildren, Visited, Children, NewVisited),
+    append(Queue, Children, Queue1),
+    bfs_search(Queue1, NewVisited, GoalPred, Steps, EndState).
+
+dedup_children([], Visited, [], Visited).
+dedup_children([node(S, Path)|Rest], Visited, Children, FinalVisited) :-
+    (   memberchk(S, Visited)
+    ->  dedup_children(Rest, Visited, Children, FinalVisited)
+    ;   Children = [node(S, Path)|MoreChildren],
+        dedup_children(Rest, [S|Visited], MoreChildren, FinalVisited)
+    ).
 
 % ============================================================================
 % DETECCION DE LAS 4 ANOMALIAS LOGICAS (+ referencias rotas y analisis de objetos)
@@ -183,7 +218,7 @@ find_inevitable_loops(Reachable, Loops) :-
         format(string(Msg), "Bucle inevitable en '~w': el jugador queda atrapado sin salida a un final.", [S])
     ), Loops).
 
-%  usa DFS con poda de ciclos para comprobar si desde State se puede alcanzar algun final
+%  usa BPP-RC (DFS) con poda de ciclos para comprobar si desde State se alcanza algun final
 can_reach_any_ending(State) :-
     can_reach_ending_dfs(State, [State]).
 
@@ -195,7 +230,7 @@ can_reach_ending_dfs(State, Visited) :-
     \+ memberchk(NextState, Visited),
     can_reach_ending_dfs(NextState, [NextState|Visited]).
 
-%  true si desde State se puede llegar a un ciclo (revisitar algun estado del camino).
+%  true si desde State se puede llegar a un ciclo (revisitar algun estado del camino)
 can_cycle_from(State) :-
     valid_transition(State, _, NextState),
     can_revisit_dfs(NextState, [State]).
@@ -207,7 +242,7 @@ can_revisit_dfs(Current, Visited) :-
     valid_transition(Current, _, NextState),
     can_revisit_dfs(NextState, [Current|Visited]).
 
-% Opciones que apuntan a escenas no declaradas
+% opciones que apuntan a escenas no declaradas
 find_broken_references(Broken) :-
     findall(_{from: From, label: Label, target: Target, message: Msg}, (
         scene_option(From, Label, Target),
@@ -215,7 +250,7 @@ find_broken_references(Broken) :-
         format(string(Msg), "La opcion '~s' en '~w' apunta a la escena inexistente '~w'.", [Label, From, Target])
     ), Broken).
 
-% Objetos otorgados con obtiene(...) que ninguna escena requiere
+% objetos otorgados con obtiene(...) que ninguna escena requiere
 find_unused_items(Unused) :-
     findall(Item-Scene, (
         scene_grants(Scene, Item),
@@ -227,7 +262,7 @@ find_unused_items(Unused) :-
         format(string(Msg), "Objeto '~w' (obtenido en '~w') nunca es requerido en ninguna escena.", [Item, Scene])
     ), Unused).
 
-% Objetos requeridos con requiere(...) que ninguna escena otorga
+% objetos requeridos con requiere(...) que ninguna escena otorga
 find_unobtainable_items(Unobtainable) :-
     findall(Item-Scene, (
         scene_requires(Scene, Item),
@@ -239,7 +274,7 @@ find_unobtainable_items(Unobtainable) :-
         format(string(Msg), "Objeto '~w' (requerido en '~w') no se otorga en ninguna escena del guion.", [Item, Scene])
     ), Unobtainable).
 
-% Advertencias narrativas (escenas sin texto o finales con opciones)
+% advertencias narrativas (escenas sin texto o finales con opciones)
 find_narrative_warnings(Warnings) :-
     findall(_{scene: S, message: Msg}, (
         scene(S),
@@ -328,29 +363,10 @@ find_solution_routes(Reachable, Routes) :-
         format(string(Summary), "Ruta (~s): ~w", [Title, PathStr])
     ), Routes).
 
+is_target_scene(EndScene, state(EndScene, _)).
+
 shortest_path_to_ending(InitState, EndScene, Steps) :-
-    bfs_path([node(InitState, [])], [InitState], EndScene, RevSteps),
-    reverse(RevSteps, Steps).
-
-bfs_path([node(state(EndScene, _), RevSteps)|_], _, EndScene, RevSteps) :- !.
-bfs_path([node(State, RevSteps)|Queue], Visited, EndScene, Result) :-
-    State = state(From, _),
-    findall(node(NextState, [step(From, Label, To)|RevSteps]), (
-        valid_transition(State, Label, NextState),
-        NextState = state(To, _),
-        \+ memberchk(NextState, Visited)
-    ), RawChildren),
-    dedup_children(RawChildren, Visited, Children, NewVisited),
-    append(Queue, Children, Queue1),
-    bfs_path(Queue1, NewVisited, EndScene, Result).
-
-dedup_children([], Visited, [], Visited).
-dedup_children([node(S, Path)|Rest], Visited, Children, FinalVisited) :-
-    (   memberchk(S, Visited)
-    ->  dedup_children(Rest, Visited, Children, FinalVisited)
-    ;   Children = [node(S, Path)|MoreChildren],
-        dedup_children(Rest, [S|Visited], MoreChildren, FinalVisited)
-    ).
+    bfs_find_path(InitState, is_target_scene(EndScene), Steps, _).
 
 extract_scene_path(state(Start, _), Steps, [Start|Rest]) :-
     findall(To, member(step(_, _, To), Steps), Rest).

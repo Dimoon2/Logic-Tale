@@ -46,7 +46,7 @@ evaluate_scene(SceneId, InventoryIn, GameState) :-
     }.
 
 %  valida si desde CurrentScene con InventoryIn se puede avanzar a TargetScene
-%  devuelve ok(NewGameState) o error(Mensaje)
+%  return ok(NewGameState) o error(Mensaje)
 advance_game(CurrentScene, InventoryIn, TargetScene, Result) :-
     (   \+ scene(CurrentScene)
     ->  Result = error("La escena actual no existe en la historia cargada.")
@@ -69,8 +69,8 @@ advance_game(CurrentScene, InventoryIn, TargetScene, Result) :-
         )
     ).
 
-%  calcula mediante BFS desde el estado actual la siguiente mejor decision
-%  para alcanzar el final valido mas cercano
+%  calcula mediante el metapredicado bfs_find_path/4 la siguiente mejor decision
+%  para alcanzar el final valido mas cercano desde el estado actual.
 compute_hint(CurrentScene, InventoryIn, Hint) :-
     (   \+ scene(CurrentScene)
     ->  Hint = _{
@@ -88,8 +88,9 @@ compute_hint(CurrentScene, InventoryIn, Hint) :-
         append(CleanInv, CurrentGrants, CombInv),
         sort(CombInv, EffectiveInv),
         StartState = state(CurrentScene, EffectiveInv),
-        (   bfs_next_ending([hnode(StartState, [])], [StartState], Steps, EndScene, EndTitle),
-            Steps = [hstep(Label, NextTarget)|_]
+        (   bfs_find_path(StartState, is_reachable_ending(CurrentScene), Steps, state(EndScene, _)),
+            Steps = [step(CurrentScene, Label, NextTarget)|_],
+            scene_ending(EndScene, EndTitle)
         ->  length(Steps, StepsRemaining),
             format(string(Msg),
                 "Prueba elegir \"~s\" (estas a ~w paso(s) de \"~s\").",
@@ -110,30 +111,11 @@ compute_hint(CurrentScene, InventoryIn, Hint) :-
         )
     ).
 
-bfs_next_ending([hnode(state(Scene, _), RevSteps)|_], _, Steps, Scene, Title) :-
-    scene_ending(Scene, Title),
-    RevSteps \= [],
-    !,
-    reverse(RevSteps, Steps).
-bfs_next_ending([hnode(State, RevSteps)|Queue], Visited, Steps, EndScene, EndTitle) :-
-    findall(hnode(NextState, [hstep(Label, To)|RevSteps]), (
-        valid_transition(State, Label, NextState),
-        NextState = state(To, _),
-        \+ memberchk(NextState, Visited)
-    ), RawChildren),
-    dedup_hint_children(RawChildren, Visited, Children, NewVisited),
-    append(Queue, Children, Queue1),
-    bfs_next_ending(Queue1, NewVisited, Steps, EndScene, EndTitle).
+is_reachable_ending(StartScene, state(Scene, _)) :-
+    Scene \= StartScene,
+    scene_ending(Scene, _).
 
-dedup_hint_children([], Visited, [], Visited).
-dedup_hint_children([hnode(S, Path)|Rest], Visited, Children, FinalVisited) :-
-    (   memberchk(S, Visited)
-    ->  dedup_hint_children(Rest, Visited, Children, FinalVisited)
-    ;   Children = [hnode(S, Path)|MoreChildren],
-        dedup_hint_children(Rest, [S|Visited], MoreChildren, FinalVisited)
-    ).
-
-% recopila las opciones de una escena 
+% recopila las opciones de una escena indicando sus requisitos y disponibilidad
 collect_options(SceneId, Inventory, Options) :-
     findall(_{
         label: Label,
