@@ -16,7 +16,23 @@ verify_story(Report) :-
     find_dead_ends(DeadEnds),
     find_inevitable_loops(Reachable, InevitableLoops),
     find_broken_references(BrokenRefs),
+    find_unused_items(UnusedItems),
+    find_unobtainable_items(UnobtainableItems),
+    find_narrative_warnings(Warnings),
     find_solution_routes(Reachable, Routes),
+    compute_story_stats(
+        Reachable,
+        UnreachableScenes,
+        ImpossibleEndings,
+        DeadEnds,
+        InevitableLoops,
+        BrokenRefs,
+        UnusedItems,
+        UnobtainableItems,
+        Warnings,
+        Routes,
+        Stats
+    ),
     build_visual_graph(UnreachableScenes, ImpossibleEndings, DeadEnds, InevitableLoops, Graph),
     Report = _{
         unreachable_scenes: UnreachableScenes,
@@ -24,6 +40,10 @@ verify_story(Report) :-
         dead_ends: DeadEnds,
         inevitable_loops: InevitableLoops,
         broken_references: BrokenRefs,
+        unused_items: UnusedItems,
+        unobtainable_items: UnobtainableItems,
+        warnings: Warnings,
+        stats: Stats,
         solution_routes: Routes,
         graph: Graph
     }.
@@ -32,11 +52,11 @@ verify_story(Report) :-
 % ESPACIO DE ESTADOS Y TRANSICIONES: state(EscenaActual, InventarioOrdenado)
 % ============================================================================
 
-%  construye el estado inicial en 'inicio' con los objetos otorgados
+%  construye el estado inicial 
 initial_state(state(inicio, InitInv)) :-
     scene_inventory_after(inicio, [], InitInv).
 
-%  agrega los objetos que otorga SceneId y mantiene el inventario ordenado y sin duplicados.
+%  agrega los objetos que otorga SceneId y mantiene el inventario ordenado y sin duplicados
 scene_inventory_after(SceneId, InvIn, InvOut) :-
     findall(Item, scene_grants(SceneId, Item), Grants),
     append(InvIn, Grants, Combined),
@@ -47,14 +67,14 @@ can_enter_scene(SceneId, Inventory) :-
     scene(SceneId),
     forall(scene_requires(SceneId, Req), memberchk(Req, Inventory)).
 
-%  genera transiciones validas desde state(From, Inv) hacia state(To, NextInv)
+%  genera transiciones validas desde state(From, Inv) hacia state(To, NextInv).
 valid_transition(state(From, Inv), Label, state(To, NextInv)) :-
     \+ scene_ending(From, _),
     scene_option(From, Label, To),
     can_enter_scene(To, Inv),
     scene_inventory_after(To, Inv, NextInv).
 
-%  BFS en todos los estados alcanzables desde el inicio con poda de ciclos
+%  hace un BFS a todos los estados alcanzables desde el inicio 
 reachable_states(Reachable) :-
     initial_state(Init),
     bfs_explore([Init], [Init], Reachable).
@@ -71,12 +91,16 @@ bfs_explore([State|Queue], Visited, Reachable) :-
     bfs_explore(Queue1, Visited1, Reachable).
 
 % ============================================================================
-% DETECCION DE LAS 4 ANOMALIAS LOGICAS (+ referencias rotas)
+% DETECCION DE LAS 4 ANOMALIAS LOGICAS (+ referencias rotas y analisis de objetos)
 % ============================================================================
 
 % 1. Escenas inalcanzables: declaradas, pero nunca visitadas desde inicio
-%    (excluye finales imposibles para no duplicar alertas sobre la misma escena)
 find_unreachable_scenes(Reachable, ImpossibleEndings, Unreachable) :-
+    findall(Item, (
+        member(state(S, _), Reachable),
+        scene_grants(S, Item)
+    ), ObtainableRaw),
+    sort(ObtainableRaw, ObtainableItems),
     findall(S, member(_{scene: S, title: _, message: _}, ImpossibleEndings), ImpIds),
     findall(S, (
         scene(S),
@@ -86,8 +110,19 @@ find_unreachable_scenes(Reachable, ImpossibleEndings, Unreachable) :-
     sort(RawIds, UniqueIds),
     findall(_{scene: S, message: Msg}, (
         member(S, UniqueIds),
-        format(string(Msg), "Escena '~w' inalcanzable desde el inicio.", [S])
+        unreachable_reason(S, ObtainableItems, Msg)
     ), Unreachable).
+
+unreachable_reason(S, ObtainableItems, Msg) :-
+    findall(Req, (
+        scene_requires(S, Req),
+        \+ memberchk(Req, ObtainableItems)
+    ), Missing),
+    (   Missing \= []
+    ->  atomic_list_concat(Missing, ', ', MissingStr),
+        format(string(Msg), "Escena '~w' inalcanzable: exige '~w', que nunca se obtiene.", [S, MissingStr])
+    ;   format(string(Msg), "Escena '~w' inalcanzable desde el inicio.", [S])
+    ).
 
 % 2. Finales imposibles: escenas marcadas como final que no son alcanzables
 find_impossible_endings(Reachable, Impossible) :-
@@ -131,7 +166,7 @@ find_dead_ends(DeadEnds) :-
     ), DeadEnds).
 
 % 4. Bucles inevitables: estados alcanzables (no finales) desde los que se entra en ciclo
-%    y no existe ningun camino posible hacia ningun final
+%    y no existe ningun camino posible hacia ningun final.
 find_inevitable_loops(Reachable, Loops) :-
     findall(S, (
         member(state(S, Inv), Reachable),
@@ -158,8 +193,7 @@ can_reach_ending_dfs(State, Visited) :-
     \+ memberchk(NextState, Visited),
     can_reach_ending_dfs(NextState, [NextState|Visited]).
 
-%! can_cycle_from(+State) is semidet.
-%  Verdadero si desde State se puede llegar a un ciclo (revisitar algun estado del camino)
+%  true si desde State se puede llegar a un ciclo (revisitar algun estado del camino).
 can_cycle_from(State) :-
     valid_transition(State, _, NextState),
     can_revisit_dfs(NextState, [State]).
@@ -171,13 +205,100 @@ can_revisit_dfs(Current, Visited) :-
     valid_transition(Current, _, NextState),
     can_revisit_dfs(NextState, [Current|Visited]).
 
-% Extra: Opciones que apuntan a escenas no declaradas
+% Opciones que apuntan a escenas no declaradas
 find_broken_references(Broken) :-
     findall(_{from: From, label: Label, target: Target, message: Msg}, (
         scene_option(From, Label, Target),
         \+ scene(Target),
         format(string(Msg), "La opcion '~s' en '~w' apunta a la escena inexistente '~w'.", [Label, From, Target])
     ), Broken).
+
+% Objetos otorgados con obtiene(...) que ninguna escena requiere
+find_unused_items(Unused) :-
+    findall(Item-Scene, (
+        scene_grants(Scene, Item),
+        \+ scene_requires(_, Item)
+    ), RawPairs),
+    sort(RawPairs, UniquePairs),
+    findall(_{item: Item, scene: Scene, message: Msg}, (
+        member(Item-Scene, UniquePairs),
+        format(string(Msg), "Objeto '~w' (obtenido en '~w') nunca es requerido en ninguna escena.", [Item, Scene])
+    ), Unused).
+
+% Objetos requeridos con requiere(...) que ninguna escena otorga
+find_unobtainable_items(Unobtainable) :-
+    findall(Item-Scene, (
+        scene_requires(Scene, Item),
+        \+ scene_grants(_, Item)
+    ), RawPairs),
+    sort(RawPairs, UniquePairs),
+    findall(_{item: Item, scene: Scene, message: Msg}, (
+        member(Item-Scene, UniquePairs),
+        format(string(Msg), "Objeto '~w' (requerido en '~w') no se otorga en ninguna escena del guion.", [Item, Scene])
+    ), Unobtainable).
+
+% Advertencias narrativas (escenas sin texto o finales con opciones)
+find_narrative_warnings(Warnings) :-
+    findall(_{scene: S, message: Msg}, (
+        scene(S),
+        \+ scene_text(S, _),
+        format(string(Msg), "La escena '~w' no tiene instruccion texto(...).", [S])
+    ), MissingTexts),
+    findall(_{scene: S, message: Msg}, (
+        scene_ending(S, _),
+        \+ \+ scene_option(S, _, _),
+        format(string(Msg), "La escena final '~w' tambien tiene opciones declaradas (seran ignoradas al llegar).", [S])
+    ), EndingWithOpts),
+    append(MissingTexts, EndingWithOpts, Warnings).
+
+% ============================================================================
+% ESTADISTICAS Y PUNTUACION DE SALUD LOGICA
+% ============================================================================
+
+compute_story_stats(
+    Reachable, Unreachable, Impossible, DeadEnds, Loops, Broken,
+    UnusedItems, UnobtainableItems, Warnings, Routes, Stats
+) :-
+    findall(S, scene(S), AllScenes),
+    length(AllScenes, TotalScenes),
+    findall(S, member(state(S, _), Reachable), ReachRaw),
+    sort(ReachRaw, UniqueReach),
+    length(UniqueReach, ReachableCount),
+    (   TotalScenes > 0
+    ->  Coverage is round((ReachableCount * 100) / TotalScenes)
+    ;   Coverage = 0
+    ),
+    findall(E, scene_ending(E, _), AllEndings),
+    length(AllEndings, TotalEndings),
+    length(Routes, ReachableEndings),
+    findall(1, scene_option(_, _, _), Opts),
+    length(Opts, TotalOptions),
+    findall(Len, (member(R, Routes), length(R.steps, Len)), RouteLengths),
+    (   RouteLengths \= []
+    ->  min_list(RouteLengths, MinSteps)
+    ;   MinSteps = 0
+    ),
+    length(Unreachable, NU),
+    length(Impossible, NI),
+    length(DeadEnds, ND),
+    length(Loops, NL),
+    length(Broken, NB),
+    length(UnusedItems, NUnused),
+    length(UnobtainableItems, NUnobt),
+    length(Warnings, NWarn),
+    Penalty is NU * 15 + NI * 20 + ND * 20 + NL * 20 + NB * 20 + NUnused * 5 + NUnobt * 10 + NWarn * 5,
+    RawScore is 100 - Penalty,
+    HealthScore is max(0, RawScore),
+    Stats = _{
+        total_scenes: TotalScenes,
+        reachable_scenes: ReachableCount,
+        coverage_percent: Coverage,
+        total_endings: TotalEndings,
+        reachable_endings: ReachableEndings,
+        total_options: TotalOptions,
+        min_steps: MinSteps,
+        health_score: HealthScore
+    }.
 
 % ============================================================================
 % RUTAS DE SOLUCION VALIDAS HACIA LOS FINALES
@@ -237,7 +358,7 @@ steps_to_dicts([step(From, Label, To)|Rest], [_{from: From, label: Label, to: To
     steps_to_dicts(Rest, Dicts).
 
 % ============================================================================
-% ESTRUCTURA PARA EL MAPA VISUAL
+% ESTRUCTURA PARA EL MAPA VISUAL (React Flow en Frontend)
 % ============================================================================
 
 build_visual_graph(Unreachable, Impossible, DeadEnds, Loops, _{nodes: Nodes, edges: Edges}) :-

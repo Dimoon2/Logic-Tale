@@ -16,32 +16,37 @@
 :- use_module(parser).
 :- use_module(verifier).
 :- use_module(engine).
+:- use_module(catalog).
 
+% habilita CORS globalmente para desarrollo local y despliegue web
 :- set_setting(http:cors, [*]).
 
 % rutas HTTP del servidor
-:- http_handler(root(.),            handle_root,    []).
-:- http_handler(root(historias),    handle_web,     [prefix]).
-:- http_handler(root('api/health'), handle_health,  []).
-:- http_handler(root('api/analyze'),handle_analyze, []).
-:- http_handler(root('api/advance'),handle_advance, []).
+:- http_handler(root(.),             handle_root,    []).
+:- http_handler(root(historias),     handle_web,     [prefix]).
+:- http_handler(root('api/health'),  handle_health,  []).
+:- http_handler(root('api/stories'), handle_stories, []).
+:- http_handler(root('api/analyze'), handle_analyze, []).
+:- http_handler(root('api/advance'), handle_advance, []).
+:- http_handler(root('api/hint'),    handle_hint,    []).
 
-%  inicia el servidor en el puerto 8080 
+%  inicia el servidor en el puerto de la variable 8080
 start_server :-
     get_server_port(Port),
     start_server(Port).
 
-%  inicia el servidor HTTP nativo de SWI-Prolog 
+%  inicia el servidor HTTP nativo de SWI-Prolog en el puerto 
 start_server(Port) :-
     http_server(http_dispatch, [port(Port)]),
     format('~n==============================================~n', []),
     format('  Logic Tale API (SWI-Prolog) activa~n', []),
     format('  API:      http://localhost:~w/api/health~n', [Port]),
+    format('  Stories:  http://localhost:~w/api/stories~n', [Port]),
     format('  Web UI:   http://localhost:~w/historias/~n', [Port]),
     format('==============================================~n~n', []),
     flush_output.
 
-%  detiene el servidor HTTP si esta activo.
+%  detiene el servidor HTTP si esta activo
 stop_server :-
     get_server_port(Port),
     catch(http_stop_server(Port, []), _, true).
@@ -95,6 +100,20 @@ handle_health(Request) :-
             service: "logic-tale-api",
             engine: "SWI-Prolog"
         })
+    ).
+
+% GET /api/stories -> catalogo dinamico de stories/*.story
+handle_stories(Request) :-
+    cors_enable(Request, [methods([get, options])]),
+    (   memberchk(method(options), Request)
+    ->  format('Content-type: text/plain~n~n')
+    ;   catch(
+            (   list_stories(Stories),
+                reply_json_dict(_{ok: true, stories: Stories})
+            ),
+            Error,
+            reply_error(Error)
+        )
     ).
 
 % POST /api/analyze -> { "script": "..." }
@@ -156,7 +175,6 @@ process_advance(Request) :-
     ->  to_atom_param(SceneRaw, Scene),
         to_atom_param(TargetRaw, Target),
         with_mutex(story_kb, (
-            % Si el cliente envia el guion, asegura sincronia aunque haya multiples usuarios en la nube
             (   get_dict(script, Body, Script)
             ->  parse_story(Script, ParseRes)
             ;   ParseRes = ok
@@ -176,6 +194,42 @@ process_advance(Request) :-
     ;   reply_json_dict(_{
             ok: false,
             error: "Faltan campos requeridos ('scene', 'inventory', 'target')."
+        }, [status(400)])
+    ).
+
+% POST /api/hint -> { "scene": "...", "inventory": [...], ("script": "...") }
+handle_hint(Request) :-
+    cors_enable(Request, [methods([post, options])]),
+    (   memberchk(method(options), Request)
+    ->  format('Content-type: text/plain~n~n')
+    ;   catch(
+            process_hint(Request),
+            Error,
+            reply_error(Error)
+        )
+    ).
+
+process_hint(Request) :-
+    http_read_json_dict(Request, Body),
+    (   get_dict(scene, Body, SceneRaw),
+        get_dict(inventory, Body, InventoryRaw)
+    ->  to_atom_param(SceneRaw, Scene),
+        with_mutex(story_kb, (
+            (   get_dict(script, Body, Script)
+            ->  parse_story(Script, ParseRes)
+            ;   ParseRes = ok
+            ),
+            (   ParseRes == ok
+            ->  compute_hint(Scene, InventoryRaw, Hint),
+                Response = _{ok: true, hint: Hint}
+            ;   ParseRes = error(Msg),
+                Response = _{ok: false, error: Msg}
+            )
+        )),
+        reply_json_dict(Response)
+    ;   reply_json_dict(_{
+            ok: false,
+            error: "Faltan campos requeridos ('scene', 'inventory')."
         }, [status(400)])
     ).
 
