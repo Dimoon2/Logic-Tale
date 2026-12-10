@@ -7,6 +7,16 @@ export type NodeKind =
   | 'loop'
   | 'normal';
 
+export interface StoryCatalogItem {
+  id: string;
+  title: string;
+  genre: string;
+  icon: string;
+  description: string;
+  has_errors: boolean;
+  script: string;
+}
+
 export interface GraphNode {
   id: string;
   kind: NodeKind;
@@ -41,6 +51,28 @@ export interface BrokenReferenceAnomaly {
   message: string;
 }
 
+export interface ItemAnomaly {
+  item: string;
+  scene: string;
+  message: string;
+}
+
+export interface NarrativeWarning {
+  scene: string;
+  message: string;
+}
+
+export interface StoryStats {
+  total_scenes: number;
+  reachable_scenes: number;
+  coverage_percent: number;
+  total_endings: number;
+  reachable_endings: number;
+  total_options: number;
+  min_steps: number;
+  health_score: number;
+}
+
 export interface RouteStep {
   from: string;
   label: string;
@@ -61,6 +93,10 @@ export interface VerificationReport {
   dead_ends: SceneAnomaly[];
   inevitable_loops: SceneAnomaly[];
   broken_references: BrokenReferenceAnomaly[];
+  unused_items: ItemAnomaly[];
+  unobtainable_items: ItemAnomaly[];
+  warnings: NarrativeWarning[];
+  stats: StoryStats;
   solution_routes: SolutionRoute[];
   graph: {
     nodes: GraphNode[];
@@ -97,4 +133,26 @@ export interface AdvanceResponse {
   ok: boolean;
   error?: string;
   game?: GameState;
+}
+
+export interface StoriesResponse {
+  ok: boolean;
+  stories?: StoryCatalogItem[];
+  error?: string;
+}
+
+export interface HintData {
+  status: 'ok' | 'ending' | 'trapped' | 'error';
+  next_target?: string;
+  option_label?: string;
+  steps_remaining?: number;
+  ending_scene?: string;
+  ending_title?: string;
+  message: string;
+}
+
+export interface HintResponse {
+  ok: boolean;
+  hint?: HintData;
+  error?: string;
 }

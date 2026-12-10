@@ -1,4 +1,9 @@
-import type { AdvanceResponse, AnalyzeResponse } from '../types/story';
+import type {
+  AdvanceResponse,
+  AnalyzeResponse,
+  HintResponse,
+  StoriesResponse,
+} from '../types/story';
 
 const DEFAULT_API_BASE =
   typeof window !== 'undefined' && window.location.port === '8080'
@@ -48,15 +53,12 @@ async function fetchWithRetry(
     : new Error('No se pudo conectar con el servidor SWI-Prolog.');
 }
 
-export async function checkApiHealth(onWaking?: WakingCallback): Promise<boolean> {
-  try {
-    const res = await fetchWithRetry(`${API_BASE}/api/health`, { method: 'GET' }, onWaking);
-    if (!res.ok) return false;
-    const data = (await res.json()) as { ok?: boolean };
-    return Boolean(data.ok);
-  } catch {
-    return false;
+export async function fetchStories(onWaking?: WakingCallback): Promise<StoriesResponse> {
+  const res = await fetchWithRetry(`${API_BASE}/api/stories`, { method: 'GET' }, onWaking);
+  if (!res.ok) {
+    throw new Error(`Error al obtener catalogo (${res.status})`);
   }
+  return (await res.json()) as StoriesResponse;
 }
 
 export async function analyzeStory(
@@ -104,4 +106,29 @@ export async function advanceGame(
   }
 
   return (await res.json()) as AdvanceResponse;
+}
+
+export async function requestHint(
+  params: {
+    scene: string;
+    inventory: string[];
+    script: string;
+  },
+  onWaking?: WakingCallback,
+): Promise<HintResponse> {
+  const res = await fetchWithRetry(
+    `${API_BASE}/api/hint`,
+    {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(params),
+    },
+    onWaking,
+  );
+
+  if (!res.ok) {
+    throw new Error(`Error del servidor HTTP (${res.status})`);
+  }
+
+  return (await res.json()) as HintResponse;
 }
