@@ -224,7 +224,7 @@ Con `swipl api/main.pl` activo, abre **`http://localhost:8080/historias/`** 🎉
 Para ejecutar la suite de pruebas sobre el parser, el verificador lógico y el motor de juego:
 
 ```bash
-swipl -g run_tests -t halt api/tests/story_tests.plt
+swipl -g run_tests -t halt api/test/story_tests.plt
 ```
 
 > ✅ Utiliza la librería **`library(plunit)`** de SWI-Prolog.
