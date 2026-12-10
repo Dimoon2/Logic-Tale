@@ -1,5 +1,4 @@
 :- encoding(utf8).
-
 :- module(verifier, [
     verify_story/1,             % -ReportDict
     reachable_states/1,         % -States
@@ -12,8 +11,8 @@
 
 :- meta_predicate bfs_find_path(+, 1, -, -).
 
-%  --> ejecuta la auditoria logica completa sobre la historia cargada en parser
-%  <-- devuelve un diccionario con anomalias, rutas de solucion y grafo visual
+%  <-- ejecuta la auditoria logica completa sobre la historia cargada en parser
+%  --> devuelve un diccionario con anomalias, advertencias, estadisticas, rutas y grafo
 verify_story(Report) :-
     reachable_states(Reachable),
     find_impossible_endings(Reachable, ImpossibleEndings),
@@ -57,7 +56,7 @@ verify_story(Report) :-
 % ESPACIO DE ESTADOS Y TRANSICIONES: state(EscenaActual, InventarioOrdenado)
 % ============================================================================
 
-%  construye el estado inicial
+%  construye el estado inicial en 'inicio' con los objetos otorgados alli
 initial_state(state(inicio, InitInv)) :-
     scene_inventory_after(inicio, [], InitInv).
 
@@ -79,7 +78,7 @@ valid_transition(state(From, Inv), Label, state(To, NextInv)) :-
     can_enter_scene(To, Inv),
     scene_inventory_after(To, Inv, NextInv).
 
-%  explora por anchura (BPA) todos los estados alcanzables desde el inicio con poda de ciclos
+%  explora por BPA todos los estados alcanzables desde el inicio con poda de ciclos
 reachable_states(Reachable) :-
     initial_state(Init),
     bfs_explore([Init], [Init], Reachable).
@@ -105,10 +104,12 @@ bfs_find_path(StartState, GoalPred, Steps, EndState) :-
     bfs_search([node(StartState, [])], [StartState], GoalPred, RevSteps, EndState),
     reverse(RevSteps, Steps).
 
+% corte de detencion al hallar el primer estado objetivo en anchura (camino minimo)
 bfs_search([node(State, RevSteps)|_], _, GoalPred, RevSteps, State) :-
     call(GoalPred, State),
     !.
 bfs_search([node(State, RevSteps)|Queue], Visited, GoalPred, Steps, EndState) :-
+    \+ call(GoalPred, State),
     State = state(From, _),
     findall(node(NextState, [step(From, Label, To)|RevSteps]), (
         valid_transition(State, Label, NextState),
@@ -222,6 +223,7 @@ find_inevitable_loops(Reachable, Loops) :-
 can_reach_any_ending(State) :-
     can_reach_ending_dfs(State, [State]).
 
+% corte verde: valid_transition/3 falla si Scene es final, asi que ambas clausulas son excluyentes
 can_reach_ending_dfs(state(Scene, _), _) :-
     scene_ending(Scene, _),
     !.
@@ -235,10 +237,12 @@ can_cycle_from(State) :-
     valid_transition(State, _, NextState),
     can_revisit_dfs(NextState, [State]).
 
+% cortes verdes: ambas clausulas son mutuamente excluyentes por memberchk / \+ memberchk
 can_revisit_dfs(Current, Visited) :-
     memberchk(Current, Visited),
     !.
 can_revisit_dfs(Current, Visited) :-
+    \+ memberchk(Current, Visited),
     valid_transition(Current, _, NextState),
     can_revisit_dfs(NextState, [Current|Visited]).
 
@@ -376,7 +380,7 @@ steps_to_dicts([step(From, Label, To)|Rest], [_{from: From, label: Label, to: To
     steps_to_dicts(Rest, Dicts).
 
 % ============================================================================
-% ESTRUCTURA PARA EL MAPA VISUAL (React Flow en Frontend)
+% ESTRUCTURA PARA EL MAPA VISUAL
 % ============================================================================
 
 build_visual_graph(Unreachable, Impossible, DeadEnds, Loops, _{nodes: Nodes, edges: Edges}) :-
@@ -409,10 +413,43 @@ build_visual_graph(Unreachable, Impossible, DeadEnds, Loops, _{nodes: Nodes, edg
         ( scene(To) -> IsBroken = false ; IsBroken = true )
     ), Edges).
 
-classify_node(S, UnreachIds, _, _, _, unreachable)     :- memberchk(S, UnreachIds), !.
-classify_node(S, _, ImpIds, _, _, impossible_ending)  :- memberchk(S, ImpIds), !.
-classify_node(S, _, _, DeadIds, _, dead_end)          :- memberchk(S, DeadIds), !.
-classify_node(S, _, _, _, LoopIds, loop)              :- memberchk(S, LoopIds), !.
-classify_node(S, _, _, _, _, ending)                  :- scene_ending(S, _), !.
-classify_node(inicio, _, _, _, _, start)              :- !.
-classify_node(_, _, _, _, _, normal).
+% Cortes verdes: todas las clausulas son mutuamente excluyentes declarativamente
+classify_node(S, UnreachIds, _, _, _, unreachable) :-
+    memberchk(S, UnreachIds),
+    !.
+classify_node(S, UnreachIds, ImpIds, _, _, impossible_ending) :-
+    \+ memberchk(S, UnreachIds),
+    memberchk(S, ImpIds),
+    !.
+classify_node(S, UnreachIds, ImpIds, DeadIds, _, dead_end) :-
+    \+ memberchk(S, UnreachIds),
+    \+ memberchk(S, ImpIds),
+    memberchk(S, DeadIds),
+    !.
+classify_node(S, UnreachIds, ImpIds, DeadIds, LoopIds, loop) :-
+    \+ memberchk(S, UnreachIds),
+    \+ memberchk(S, ImpIds),
+    \+ memberchk(S, DeadIds),
+    memberchk(S, LoopIds),
+    !.
+classify_node(S, UnreachIds, ImpIds, DeadIds, LoopIds, ending) :-
+    \+ memberchk(S, UnreachIds),
+    \+ memberchk(S, ImpIds),
+    \+ memberchk(S, DeadIds),
+    \+ memberchk(S, LoopIds),
+    scene_ending(S, _),
+    !.
+classify_node(inicio, UnreachIds, ImpIds, DeadIds, LoopIds, start) :-
+    \+ memberchk(inicio, UnreachIds),
+    \+ memberchk(inicio, ImpIds),
+    \+ memberchk(inicio, DeadIds),
+    \+ memberchk(inicio, LoopIds),
+    \+ scene_ending(inicio, _),
+    !.
+classify_node(S, UnreachIds, ImpIds, DeadIds, LoopIds, normal) :-
+    \+ memberchk(S, UnreachIds),
+    \+ memberchk(S, ImpIds),
+    \+ memberchk(S, DeadIds),
+    \+ memberchk(S, LoopIds),
+    \+ scene_ending(S, _),
+    S \= inicio.
