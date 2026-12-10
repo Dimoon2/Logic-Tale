@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Check, Copy, PlusCircle, Sparkles, X } from 'lucide-react';
+import { BookOpen, Check, Code2, Copy, PlusCircle, Sparkles, X } from 'lucide-react';
 import { SlimeMascot } from './SlimeMascot';
 
 interface SyntaxDrawerProps {
@@ -8,48 +8,50 @@ interface SyntaxDrawerProps {
   onInsertSnippet: (snippet: string) => void;
 }
 
+type HelpTab = 'instructions' | 'syntax';
+
 const COMMANDS = [
   {
     cmd: 'escena(id).',
     badge: 'Obligatoria',
     color: 'bg-violet-100 text-violet-800 dark:bg-violet-900/50 dark:text-violet-200',
-    desc: 'Declara una nueva escena. El identificador va en minúsculas (ej. inicio, cueva_norte). Toda historia debe tener escena(inicio).',
+    desc: 'Declara una escena. Identificador en minúsculas. Toda historia debe empezar con escena(inicio).',
     example: 'escena(cueva).',
   },
   {
     cmd: "texto('...').",
     badge: 'Narración',
     color: 'bg-sky-100 text-sky-800 dark:bg-sky-900/50 dark:text-sky-200',
-    desc: 'Texto narrativo que leerá el jugador al entrar en esta escena.',
-    example: "  texto('La cueva esta iluminada por cristales azules.').",
+    desc: 'Párrafo narrativo que leerá el jugador al entrar en esta escena.',
+    example: "  texto('La cueva brilla con cristales azules.').",
   },
   {
     cmd: "opcion('Etiqueta', destino).",
     badge: 'Decisión',
     color: 'bg-teal-100 text-teal-800 dark:bg-teal-900/50 dark:text-teal-200',
-    desc: 'Crea un botón de decisión que lleva a otra escena declarada.',
+    desc: 'Crea un botón de decisión que conecta hacia otra escena declarada.',
     example: "  opcion('Cruzar el puente', puente).",
   },
   {
     cmd: 'obtiene(objeto).',
     badge: 'Inventario',
     color: 'bg-amber-100 text-amber-800 dark:bg-amber-900/50 dark:text-amber-200',
-    desc: 'Entrega automáticamente un objeto al inventario del jugador al llegar a esta escena.',
+    desc: 'Entrega automáticamente el objeto al inventario al entrar en la escena.',
     example: '  obtiene(llave_dorada).',
   },
   {
     cmd: 'requiere(objeto).',
     badge: 'Condición',
     color: 'bg-rose-100 text-rose-800 dark:bg-rose-900/50 dark:text-rose-200',
-    desc: 'Bloquea cualquier botón hacia esta escena hasta que el jugador tenga el objeto en su inventario.',
+    desc: 'Bloquea las opciones hacia esta escena hasta que el jugador posea ese objeto.',
     example: '  requiere(llave_dorada).',
   },
   {
     cmd: "final('Título').",
     badge: 'Cierre',
     color: 'bg-emerald-100 text-emerald-800 dark:bg-emerald-900/50 dark:text-emerald-200',
-    desc: 'Marca la escena como un final válido de la historia. Sin esto, una escena sin opciones será un callejón sin salida.',
-    example: "  final('El tesoro del dragon').",
+    desc: 'Marca la escena como final válido. Sin esto, una escena sin opciones es un callejón sin salida.',
+    example: "  final('El tesoro del dragón').",
   },
 ];
 
@@ -60,15 +62,24 @@ escena(nueva_escena).
   opcion('Volver al inicio', inicio).`;
 
 export function SyntaxDrawer({ open, onClose, onInsertSnippet }: SyntaxDrawerProps) {
+  const [tab, setTab] = useState<HelpTab>('instructions');
   const [copiedCmd, setCopiedCmd] = useState<string | null>(null);
 
+  // Bloquea el scroll del fondo y cierra con Escape
   useEffect(() => {
     if (!open) return;
+    const prevOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+
     const onKey = (e: KeyboardEvent) => {
       if (e.key === 'Escape') onClose();
     };
     window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
+
+    return () => {
+      document.body.style.overflow = prevOverflow;
+      window.removeEventListener('keydown', onKey);
+    };
   }, [open, onClose]);
 
   if (!open) return null;
@@ -80,121 +91,177 @@ export function SyntaxDrawer({ open, onClose, onInsertSnippet }: SyntaxDrawerPro
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex justify-end">
-      {/* Fondo oscurecido */}
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
       <div
-        className="fixed inset-0 bg-slate-950/50 backdrop-blur-xs transition-opacity"
+        className="fixed inset-0 bg-slate-950/65 backdrop-blur-xs"
         onClick={onClose}
       />
 
-      {/* Panel lateral */}
-      <aside
+      <div
         role="dialog"
         aria-modal="true"
-        aria-label="Guía de sintaxis del mini-lenguaje"
-        className="relative z-10 flex h-full w-full max-w-lg flex-col overflow-hidden border-l border-slate-200 bg-white shadow-2xl dark:border-violet-500/20 dark:bg-[#140e29]"
+        aria-label="Ayuda del mini-lenguaje"
+        className="animate-fade-slide relative z-10 flex h-[76vh] w-full max-w-3xl flex-col overflow-hidden rounded-3xl border border-slate-200 bg-white shadow-2xl dark:border-violet-500/25 dark:bg-[#140e29]"
       >
         {/* Cabecera */}
-        <div className="flex items-center justify-between border-b border-slate-200 px-5 py-4 dark:border-violet-500/20">
-          <div className="flex items-center gap-2">
+        <div className="flex items-center justify-between border-b border-slate-200 px-6 py-4 dark:border-violet-500/20">
+          <div className="flex items-center gap-2.5">
             <Sparkles className="h-5 w-5 text-violet-600 dark:text-violet-400" />
-            <h2 className="text-base font-bold text-slate-900 dark:text-white">
-              Guía de Sintaxis e Instrucciones
+            <h2 className="text-base font-extrabold text-slate-900 sm:text-lg dark:text-white">
+              Guía del Estudio Creativo
             </h2>
           </div>
           <button
             type="button"
             onClick={onClose}
-            className="rounded-lg p-1.5 text-slate-500 transition hover:bg-slate-100 hover:text-slate-900 dark:text-slate-400 dark:hover:bg-white/10 dark:hover:text-white"
-            aria-label="Cerrar guía"
+            className="rounded-xl p-1.5 text-slate-500 transition hover:bg-slate-100 hover:text-slate-900 dark:text-slate-300 dark:hover:bg-white/10"
+            aria-label="Cerrar ventana"
           >
             <X className="h-5 w-5" />
           </button>
         </div>
 
-        {/* Contenido */}
-        <div className="flex-1 space-y-5 overflow-y-auto p-5">
-          <SlimeMascot
-            mood="happy"
-            size="sm"
-            message="¡Recuerda! Todas las instrucciones terminan en punto (.) y puedes escribir comentarios usando % al inicio de la línea."
-          />
-
-          {/* Pasos rapidos */}
-          <div className="rounded-2xl border border-violet-200 bg-violet-50/70 p-4 dark:border-violet-500/25 dark:bg-violet-950/35">
-            <h3 className="text-xs font-bold tracking-wider text-violet-900 uppercase dark:text-violet-200">
-              Cómo escribir tu historia en 3 pasos
-            </h3>
-            <ol className="mt-2.5 space-y-1.5 pl-4 text-xs text-slate-700 list-decimal dark:text-slate-300">
-              <li>
-                Empieza siempre con <code className="font-mono font-semibold text-violet-700 dark:text-violet-300">escena(inicio).</code> y su descripción.
-              </li>
-              <li>
-                Conecta escenas con <code className="font-mono font-semibold text-violet-700 dark:text-violet-300">opcion(&apos;Texto&apos;, destino).</code> y agrega puzles con <code className="font-mono font-semibold text-violet-700 dark:text-violet-300">obtiene</code> / <code className="font-mono font-semibold text-violet-700 dark:text-violet-300">requiere</code>.
-              </li>
-              <li>
-                Cierra cada rama con <code className="font-mono font-semibold text-violet-700 dark:text-violet-300">final(&apos;Título&apos;).</code> y presiona <strong>Analizar y Jugar</strong> para que Prolog audite la trama.
-              </li>
-            </ol>
+        {/* Selector limpio de 2 secciones */}
+        <div className="border-b border-slate-200 px-6 py-3 dark:border-violet-500/15">
+          <div className="grid grid-cols-2 gap-2 rounded-xl bg-slate-100 p-1 dark:bg-[#0d081d]">
+            <button
+              type="button"
+              onClick={() => setTab('instructions')}
+              className={`inline-flex items-center justify-center gap-2 rounded-lg py-2 text-xs font-bold transition sm:text-sm ${
+                tab === 'instructions'
+                  ? 'bg-violet-600 text-white shadow-xs'
+                  : 'text-slate-600 hover:text-slate-900 dark:text-slate-300 dark:hover:text-white'
+              }`}
+            >
+              <BookOpen className="h-4 w-4" />
+              Instrucciones
+            </button>
 
             <button
               type="button"
-              onClick={() => {
-                onInsertSnippet(TEMPLATE_SNIPPET);
-                onClose();
-              }}
-              className="mt-3.5 inline-flex items-center gap-1.5 rounded-xl bg-violet-600 px-3.5 py-2 text-xs font-semibold text-white shadow-xs transition hover:bg-violet-700"
+              onClick={() => setTab('syntax')}
+              className={`inline-flex items-center justify-center gap-2 rounded-lg py-2 text-xs font-bold transition sm:text-sm ${
+                tab === 'syntax'
+                  ? 'bg-violet-600 text-white shadow-xs'
+                  : 'text-slate-600 hover:text-slate-900 dark:text-slate-300 dark:hover:text-white'
+              }`}
             >
-              <PlusCircle className="h-4 w-4" />
-              Insertar plantilla de escena en el editor
+              <Code2 className="h-4 w-4" />
+              Sintaxis (6 comandos)
             </button>
           </div>
+        </div>
 
-          {/* Lista de comandos */}
-          <div className="space-y-3">
-            <h3 className="text-xs font-bold tracking-wider text-slate-500 uppercase dark:text-slate-400">
-              Diccionario de instrucciones
-            </h3>
+        {/* Contenido segun pestana */}
+        <div className="flex-1 overflow-y-auto p-6">
+          {tab === 'instructions' ? (
+            <div className="space-y-5">
+              <SlimeMascot
+                mood="happy"
+                size="sm"
+                message="¡Regla de oro! Todas las instrucciones terminan en punto (.) y puedes agregar comentarios usando %."
+              />
 
-            {COMMANDS.map((item) => (
-              <div
-                key={item.cmd}
-                className="rounded-2xl border border-slate-200 bg-slate-50/70 p-3.5 dark:border-violet-500/15 dark:bg-white/[0.03]"
-              >
-                <div className="flex items-center justify-between gap-2">
-                  <code className="font-mono text-xs font-bold text-slate-900 dark:text-violet-200">
-                    {item.cmd}
-                  </code>
-                  <span className={`rounded-full px-2.5 py-0.5 text-[10px] font-bold ${item.color}`}>
-                    {item.badge}
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+                <div className="rounded-2xl border border-slate-200 bg-slate-50/70 p-4 dark:border-violet-500/20 dark:bg-white/[0.03]">
+                  <span className="inline-flex h-6 w-6 items-center justify-center rounded-full bg-violet-600 text-xs font-bold text-white">
+                    1
                   </span>
+                  <h3 className="mt-2.5 text-sm font-bold text-slate-900 dark:text-white">
+                    Declara el inicio
+                  </h3>
+                  <p className="mt-1 text-xs leading-relaxed text-slate-600 dark:text-slate-300">
+                    Empieza siempre con <code className="font-code text-violet-600 dark:text-violet-300">escena(inicio).</code> y añade su texto descriptivo.
+                  </p>
                 </div>
-                <p className="mt-1.5 text-xs leading-relaxed text-slate-600 dark:text-slate-300">
-                  {item.desc}
-                </p>
-                <div className="mt-2.5 flex items-center justify-between gap-2 rounded-xl bg-[#160e36] px-3 py-2 font-mono text-[11px] text-emerald-300">
-                  <span className="truncate">{item.example}</span>
-                  <button
-                    type="button"
-                    onClick={() => handleCopy(item.example, item.cmd)}
-                    className="inline-flex shrink-0 items-center gap-1 rounded-md bg-white/10 px-2 py-1 text-[10px] font-sans font-semibold text-white transition hover:bg-white/20"
-                  >
-                    {copiedCmd === item.cmd ? (
-                      <>
-                        <Check className="h-3 w-3 text-emerald-400" /> Copiado
-                      </>
-                    ) : (
-                      <>
-                        <Copy className="h-3 w-3" /> Copiar
-                      </>
-                    )}
-                  </button>
+
+                <div className="rounded-2xl border border-slate-200 bg-slate-50/70 p-4 dark:border-violet-500/20 dark:bg-white/[0.03]">
+                  <span className="inline-flex h-6 w-6 items-center justify-center rounded-full bg-teal-600 text-xs font-bold text-white">
+                    2
+                  </span>
+                  <h3 className="mt-2.5 text-sm font-bold text-slate-900 dark:text-white">
+                    Conecta y pon retos
+                  </h3>
+                  <p className="mt-1 text-xs leading-relaxed text-slate-600 dark:text-slate-300">
+                    Enlaza escenas con <code className="font-code text-teal-600 dark:text-teal-300">opcion</code> y crea puzles combinando <code className="font-code">obtiene</code> y <code className="font-code">requiere</code>.
+                  </p>
+                </div>
+
+                <div className="rounded-2xl border border-slate-200 bg-slate-50/70 p-4 dark:border-violet-500/20 dark:bg-white/[0.03]">
+                  <span className="inline-flex h-6 w-6 items-center justify-center rounded-full bg-emerald-600 text-xs font-bold text-white">
+                    3
+                  </span>
+                  <h3 className="mt-2.5 text-sm font-bold text-slate-900 dark:text-white">
+                    Cierra y verifica
+                  </h3>
+                  <p className="mt-1 text-xs leading-relaxed text-slate-600 dark:text-slate-300">
+                    Marca cada desenlace con <code className="font-code text-emerald-600 dark:text-emerald-300">final</code> y pulsa <strong>Analizar y Jugar</strong>.
+                  </p>
                 </div>
               </div>
-            ))}
-          </div>
+
+              <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-violet-200 bg-violet-50/70 p-4 dark:border-violet-500/25 dark:bg-violet-950/35">
+                <p className="text-xs text-slate-700 dark:text-slate-300">
+                  ¿Quieres añadir una escena nueva rápido sin escribir desde cero?
+                </p>
+                <button
+                  type="button"
+                  onClick={() => {
+                    onInsertSnippet(TEMPLATE_SNIPPET);
+                    onClose();
+                  }}
+                  className="inline-flex items-center gap-1.5 rounded-xl bg-violet-600 px-4 py-2 text-xs font-bold text-white shadow-xs transition hover:bg-violet-700"
+                >
+                  <PlusCircle className="h-4 w-4" />
+                  Insertar plantilla en el editor
+                </button>
+              </div>
+            </div>
+          ) : (
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+              {COMMANDS.map((item) => (
+                <div
+                  key={item.cmd}
+                  className="flex flex-col justify-between rounded-2xl border border-slate-200 bg-slate-50/70 p-3.5 dark:border-violet-500/15 dark:bg-white/[0.03]"
+                >
+                  <div>
+                    <div className="flex items-center justify-between gap-2">
+                      <code className="font-code text-xs font-bold text-slate-900 dark:text-violet-200">
+                        {item.cmd}
+                      </code>
+                      <span className={`rounded-full px-2.5 py-0.5 text-[10px] font-bold ${item.color}`}>
+                        {item.badge}
+                      </span>
+                    </div>
+                    <p className="mt-1.5 text-xs leading-relaxed text-slate-600 dark:text-slate-300">
+                      {item.desc}
+                    </p>
+                  </div>
+
+                  <div className="mt-3 flex items-center justify-between gap-2 rounded-xl bg-[#160e36] px-3 py-2 font-code text-[11px] text-emerald-300">
+                    <span className="truncate">{item.example}</span>
+                    <button
+                      type="button"
+                      onClick={() => handleCopy(item.example, item.cmd)}
+                      className="inline-flex shrink-0 items-center gap-1 rounded-md bg-white/10 px-2 py-1 font-sans text-[10px] font-semibold text-white transition hover:bg-white/20"
+                    >
+                      {copiedCmd === item.cmd ? (
+                        <>
+                          <Check className="h-3 w-3 text-emerald-400" /> Listo
+                        </>
+                      ) : (
+                        <>
+                          <Copy className="h-3 w-3" /> Copiar
+                        </>
+                      )}
+                    </button>
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
         </div>
-      </aside>
+      </div>
     </div>
   );
 }

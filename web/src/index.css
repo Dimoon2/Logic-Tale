@@ -1,8 +1,22 @@
 @layer theme, base, xyflow, components, utilities;
 @import "tailwindcss";
-@import "@xyflow/react/style.css";
+@import "@xyflow/react/dist/style.css";
 
 @custom-variant dark (&:where(.dark, .dark *));
+
+@layer base {
+  body {
+    font-family: "Plus Jakarta Sans", ui-sans-serif, system-ui, sans-serif;
+  }
+}
+
+.font-story {
+  font-family: "Lora", Georgia, Cambria, "Times New Roman", serif;
+}
+
+.font-code {
+  font-family: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+}
 
 @keyframes slime-float {
   0%, 100% {

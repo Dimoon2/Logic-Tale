@@ -1,3 +1,4 @@
+:- encoding(utf8).
 :- module(catalog, [
     list_stories/1          % -StoriesList
 ]).
@@ -6,7 +7,8 @@
 :- use_module(library(readutil)).
 :- use_module(library(lists)).
 
-%  escanea la carpeta stories y devuelve metadatos y guion de cada archivo .story
+%! list_stories(-Stories) is det.
+%  Escanea la carpeta stories/ y devuelve metadatos y guion de cada archivo .story.
 list_stories(Stories) :-
     (   find_stories_dir(Dir)
     ->  directory_files(Dir, Entries),
@@ -43,7 +45,6 @@ read_story_entry(Id, FilePath, Entry) :-
         script: Script
     }.
 
-% toma las lineas de comentario iniciales antes de la primera instruccion Prolog
 extract_header_comments([], []).
 extract_header_comments([Line|Rest], Comments) :-
     split_string(Line, "", " \t", [Trimmed]),
@@ -107,7 +108,7 @@ first_non_tag_comment([Line|Rest], First) :-
     string_lower(Line, Lower),
     (   ( sub_string(Lower, 0, _, _, "@")
         ; sub_string(Lower, 0, _, _, "genero:")
-        ; sub_string(Lower, 0, _, _, "objetos:")
+        ; sub_string(Lower, 0, _, _, "objetos")
         )
     ->  first_non_tag_comment(Rest, First)
     ;   First = Line
@@ -127,8 +128,12 @@ build_description(Comments, Title, Desc) :-
         string_lower(Line, Lower),
         \+ sub_string(Lower, 0, _, _, "@"),
         \+ sub_string(Lower, 0, _, _, "genero:"),
+        \+ sub_string(Lower, 0, _, _, "objetos"),
+        \+ sub_string(Lower, 0, _, _, "final correcto"),
+        \+ sub_string(Lower, 0, _, _, "final secreto"),
         \+ sub_string(Lower, 0, _, _, "version con errores"),
         \+ sub_string(Lower, 0, _, _, "errores plantados"),
+        \+ sub_string(Lower, 0, _, _, "unico final"),
         \+ sub_string(Lower, 0, _, _, "1)"),
         \+ sub_string(Lower, 0, _, _, "2)"),
         \+ sub_string(Lower, 0, _, _, "3)"),
@@ -162,21 +167,20 @@ detect_intentional_errors(Id, Comments, Title) :-
         sub_string(LC, _, _, _, "errores intencionales")
     ), !.
 
-infer_icon(_, true, "🧪") :- !.
+infer_icon(_, true, "error") :- !.
 infer_icon(Genre, false, Icon) :-
     string_lower(Genre, G),
-    (   sub_string(G, _, _, _, "pirat")    -> Icon = "🏴‍☠️"
-    ;   sub_string(G, _, _, _, "comedia")  -> Icon = "🎭"
-    ;   sub_string(G, _, _, _, "cyber")    -> Icon = "🤖"
-    ;   sub_string(G, _, _, _, "horror")   -> Icon = "💀"
-    ;   sub_string(G, _, _, _, "misterio") -> Icon = "🫆"
-    ;   sub_string(G, _, _, _, "apocalip") -> Icon = "☣️"
-    ;   sub_string(G, _, _, _, "romance")  -> Icon = "💌"
-    ;   sub_string(G, _, _, _, "ciencia")  -> Icon = "🛰️"
-    ;   Icon = "📜"
+    (   sub_string(G, _, _, _, "pirat")    -> Icon = "piratas"
+    ;   sub_string(G, _, _, _, "comedia")  -> Icon = "comedia"
+    ;   sub_string(G, _, _, _, "cyber")    -> Icon = "cyberpunk"
+    ;   sub_string(G, _, _, _, "horror")   -> Icon = "horror"
+    ;   sub_string(G, _, _, _, "misterio") -> Icon = "misterio"
+    ;   sub_string(G, _, _, _, "apocalip") -> Icon = "apocalipsis"
+    ;   sub_string(G, _, _, _, "romance")  -> Icon = "romance"
+    ;   sub_string(G, _, _, _, "ciencia")  -> Icon = "ciencia"
+    ;   Icon = "historia"
     ).
 
-% ordena poniendo historias validas primero (por titulo) y demos con errores al final
 sort_catalog(Raw, Sorted) :-
     map_list_to_pairs(catalog_sort_key, Raw, Pairs),
     keysort(Pairs, SortedPairs),
