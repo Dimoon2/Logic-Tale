@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState, type CSSProperties } from 'react';
 import {
   BookOpen,
   Gamepad2,
@@ -79,10 +79,42 @@ export function App() {
   const [apiOnline, setApiOnline] = useState<boolean | null>(null);
   const [wakingStatus, setWakingStatus] = useState<string | null>(null);
 
+  // Control del ancho ajustable del editor a la derecha en Modo Crear
+  const studioContainerRef = useRef<HTMLDivElement>(null);
+  const [editorWidth, setEditorWidth] = useState<number>(500);
+  const [isResizingEditor, setIsResizingEditor] = useState<boolean>(false);
+
   useEffect(() => {
     document.documentElement.classList.toggle('dark', isDark);
     localStorage.setItem('logic-tale-theme', isDark ? 'dark' : 'light');
   }, [isDark]);
+
+  useEffect(() => {
+    if (!isResizingEditor) return;
+
+    const handlePointerMove = (e: PointerEvent) => {
+      if (!studioContainerRef.current) return;
+      const rect = studioContainerRef.current.getBoundingClientRect();
+      const nextWidth = rect.right - e.clientX;
+      const maxWidth = Math.max(360, rect.width * 0.65);
+      const clamped = Math.min(Math.max(nextWidth, 340), maxWidth);
+      setEditorWidth(Math.round(clamped));
+    };
+
+    const handlePointerUp = () => {
+      setIsResizingEditor(false);
+    };
+
+    document.body.style.cursor = 'col-resize';
+    window.addEventListener('pointermove', handlePointerMove);
+    window.addEventListener('pointerup', handlePointerUp);
+
+    return () => {
+      document.body.style.cursor = '';
+      window.removeEventListener('pointermove', handlePointerMove);
+      window.removeEventListener('pointerup', handlePointerUp);
+    };
+  }, [isResizingEditor]);
 
   const handleWaking = useCallback((attempt: number, maxAttempts: number) => {
     setApiOnline(null);
@@ -367,23 +399,15 @@ export function App() {
             onOpenStudio={() => setMode('create')}
           />
         ) : (
-          <div className="grid flex-1 grid-cols-1 gap-5 lg:grid-cols-12">
-            <div className="flex flex-col lg:col-span-5">
-              <ScriptEditor
-                script={script}
-                onChange={setScript}
-                onAnalyze={() => runAnalysis(script)}
-                catalog={catalog}
-                selectedStoryId={selectedStoryId}
-                onSelectStory={handleSelectStory}
-                isLoading={isLoading}
-                loadingLabel={wakingStatus}
-                syntaxError={syntaxError}
-              />
-            </div>
-
-            <section className="flex flex-col rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:p-5 lg:col-span-7 dark:border-violet-500/20 dark:bg-[#17102f]">
-              {/* Pestañas del Modo Crear */}
+          <div
+            ref={studioContainerRef}
+            style={{ '--editor-w': `${editorWidth}px` } as CSSProperties}
+            className={`flex flex-1 flex-col gap-4 lg:flex-row lg:items-stretch lg:gap-0 ${
+              isResizingEditor ? 'select-none' : ''
+            }`}
+          >
+            {/* IZQUIERDA: Panel de Jugar / Mapa Visual / Auditoria */}
+            <section className="flex min-w-0 flex-1 flex-col rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:p-5 dark:border-violet-500/20 dark:bg-[#17102f]">
               <div className="mb-5 grid grid-cols-3 gap-2 rounded-xl bg-slate-100 p-1.5 dark:bg-[#110b26]">
                 <button
                   type="button"
@@ -461,6 +485,42 @@ export function App() {
                 {createTab === 'audit' && <AuditPanel report={verification} />}
               </div>
             </section>
+
+            {/* Divisor vertical arrastrable (solo desktop) */}
+            <div
+              role="separator"
+              aria-orientation="vertical"
+              aria-label="Ajustar ancho del editor de guion"
+              title="Arrastra para ajustar el ancho del editor"
+              onPointerDown={(e) => {
+                e.preventDefault();
+                setIsResizingEditor(true);
+              }}
+              className="group hidden w-4 shrink-0 cursor-col-resize items-center justify-center lg:flex"
+            >
+              <div
+                className={`h-16 w-1 rounded-full transition-colors ${
+                  isResizingEditor
+                    ? 'bg-violet-500'
+                    : 'bg-slate-300 group-hover:bg-violet-400 dark:bg-white/15 dark:group-hover:bg-violet-400'
+                }`}
+              />
+            </div>
+
+            {/* DERECHA: Editor de Guion con ancho ajustable */}
+            <div className="flex w-full flex-col lg:w-[var(--editor-w)] lg:min-w-[340px] lg:max-w-[65%] lg:shrink-0">
+              <ScriptEditor
+                script={script}
+                onChange={setScript}
+                onAnalyze={() => runAnalysis(script)}
+                catalog={catalog}
+                selectedStoryId={selectedStoryId}
+                onSelectStory={handleSelectStory}
+                isLoading={isLoading}
+                loadingLabel={wakingStatus}
+                syntaxError={syntaxError}
+              />
+            </div>
           </div>
         )}
       </main>
