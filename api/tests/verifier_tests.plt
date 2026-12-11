@@ -1,24 +1,12 @@
 :- encoding(utf8).
+:- use_module(library(plunit)).
 
-:- begin_tests(logic_tale).
+:- begin_tests(verifier_suite).
 
 :- use_module('../src/parser').
 :- use_module('../src/verifier').
-:- use_module('../src/engine').
-:- use_module('../src/catalog').
 
-test(parse_empty_story) :-
-    parse_story("", error(_)).
-
-test(parse_missing_inicio) :-
-    parse_story("escena(otra). final('Fin').", error(_)).
-
-test(parse_duplicate_scene) :-
-    parse_story("escena(inicio). escena(inicio).", error(_)).
-
-test(parse_syntax_error_reports_line) :-
-    parse_story("escena(inicio).\n  texto('Hola')\n  final('Fin').", error(Msg)),
-    assertion(sub_string(Msg, _, _, _, "linea 2")).
+goal_is_scene(Target, state(Target, _)).
 
 test(verify_valid_adventure_has_no_anomalies) :-
     parse_story_file('stories/valid-adventure.story', ok),
@@ -31,6 +19,7 @@ test(verify_valid_adventure_has_no_anomalies) :-
     assertion(R.unused_items == []),
     assertion(R.unobtainable_items == []),
     assertion(R.stats.health_score == 100),
+    assertion(R.stats.coverage_percent == 100),
     length(R.solution_routes, NumRoutes),
     assertion(NumRoutes == 2).
 
@@ -72,28 +61,28 @@ test(verify_safe_exploration_loop_is_allowed) :-
     assertion(R.inevitable_loops == []),
     length(R.solution_routes, 1).
 
-test(engine_locks_and_unlocks_by_inventory) :-
+test(verify_lasso_entry_into_inevitable_loop) :-
     parse_story("
         escena(inicio).
           texto('Inicio').
-          opcion('Ir a sala', sala).
-          opcion('Ir a tesoro', tesoro).
-        escena(sala).
-          texto('Sala').
-          obtiene(llave).
-          opcion('Volver', inicio).
-        escena(tesoro).
-          texto('Tesoro').
-          requiere(llave).
-          final('Ganaste').
+          opcion('Ir a antesala', antesala).
+          opcion('Ir al final', fin).
+        escena(antesala).
+          texto('Antesala').
+          opcion('Entrar al ciclo', ciclo_a).
+        escena(ciclo_a).
+          texto('Ciclo A').
+          opcion('Seguir', ciclo_b).
+        escena(ciclo_b).
+          texto('Ciclo B').
+          opcion('Volver', ciclo_a).
+        escena(fin).
+          texto('Fin').
+          final('Salida').
     ", ok),
-    start_game(S0),
-    advance_game(inicio, S0.inventory, tesoro, error(_)),
-    advance_game(inicio, S0.inventory, sala, ok(S1)),
-    assertion(S1.inventory == [llave]),
-    advance_game(sala, S1.inventory, inicio, ok(S2)),
-    advance_game(inicio, S2.inventory, tesoro, ok(S3)),
-    assertion(S3.is_ending == true).
+    verify_story(R),
+    length(R.inevitable_loops, L),
+    assertion(L == 3).
 
 test(verify_unused_and_unobtainable_items) :-
     parse_story("
@@ -116,14 +105,53 @@ test(verify_unused_and_unobtainable_items) :-
     assertion(U == 1),
     assertion(M == 1).
 
-test(engine_computes_smart_hint) :-
-    parse_story_file('stories/valid-adventure.story', ok),
-    compute_hint(inicio, [], Hint),
-    assertion(Hint.status == "ok"),
-    assertion(Hint.next_target == playa).
+test(verify_narrative_warnings_missing_text_and_ending_with_options) :-
+    parse_story("
+        escena(inicio).
+          opcion('Ir', fin).
+        escena(fin).
+          texto('Fin').
+          opcion('Extra ignorada', inicio).
+          final('Final').
+    ", ok),
+    verify_story(R),
+    length(R.warnings, W),
+    assertion(W == 2),
+    assertion(\+ valid_transition(state(fin, []), _, _)).
 
-test(catalog_lists_stories_directory) :-
-    list_stories(Stories),
-    assertion(Stories \= []).
+test(verify_health_score_never_negative) :-
+    parse_story("
+        escena(inicio).
+          opcion('A', a). opcion('B', b). opcion('C', c).
+          opcion('D', d). opcion('E', e). opcion('F', f).
+          opcion('Rota', no_existe).
+        escena(a).
+        escena(b).
+        escena(c).
+        escena(d).
+        escena(e).
+        escena(f).
+        escena(inalcanzable). final('Imp').
+    ", ok),
+    verify_story(R),
+    assertion(R.stats.health_score >= 0).
 
-:- end_tests(logic_tale).
+test(verify_meta_predicate_bfs_find_path) :-
+    parse_story("
+        escena(inicio).
+          texto('Inicio').
+          opcion('Paso 1', medio).
+        escena(medio).
+          texto('Medio').
+          opcion('Paso 2', meta).
+        escena(meta).
+          texto('Meta').
+          final('Fin').
+    ", ok),
+    once(bfs_find_path(state(inicio, []), goal_is_scene(meta), Steps, End)),
+    assertion(End == state(meta, [])),
+    length(Steps, Len),
+    assertion(Len == 2),
+    assertion(\+ bfs_find_path(state(inicio, []), goal_is_scene(inexistente), _, _)).
+
+:- end_tests(verifier_suite).
