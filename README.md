@@ -154,23 +154,29 @@ escena(cueva).
 
 ## 📂 Estructura del Repositorio
 
-```text
+
+```
 Logic-Tale/
 ├── .github/
 │   └── workflows/
-│       └── deploy-pages.yml            # 🚀 Despliegue automático de web/ en GitHub Pages
+│       └── deploy-pages.yml              # 🚀 Despliegue 
 ├── api/
 │   ├── src/
-│   │   ├── parser.pl                   # 🔤 Parser DCG y base de conocimiento dinámica
-│   │   ├── verifier.pl                 # 🧠 Verificador lógico en espacio de estados
-│   │   ├── engine.pl                   # 🎮 Motor de juego, inventario y pistas BFS
-│   │   ├── catalog.pl                  # 📚 Catálogo automático de stories/*.story
-│   │   └── server.pl                   # 🌐 Servidor HTTP/JSON nativo con CORS
-│   ├── test/
-│   │   └── story_tests.plt             # 🧪 12 pruebas unitarias con library(plunit)
-│   ├── Dockerfile                      # 🐳 Contenedor Docker (api/ + stories/)
-│   └── main.pl                         # 🚪 Punto de entrada (swipl api/main.pl)
-├── stories/                            # 📖 Colección de historias válidas y demos con errores
+│   │   ├── parser.pl                     # 🔤 Parser 
+│   │   ├── verifier.pl                   # 🧠 Verificador 
+│   │   ├── engine.pl                     # 🎮 Motor de juego
+│   │   ├── catalog.pl                    # 📚 Catálogo 
+│   │   └── server.pl                     # 🌐 Servidor 
+│   ├── tests/
+│   │   ├── run_all_tests.pl              # 🧪 Orquestador de las 5 suites (33 pruebas)
+│   │   ├── parser_tests.plt              # Pruebas unitarias del parser DCG
+│   │   ├── verifier_tests.plt            # Pruebas unitarias del verificador lógico
+│   │   ├── engine_tests.plt              # Pruebas unitarias del motor y pistas
+│   │   ├── catalog_tests.plt             # Regresión sobre todas las historias reales
+│   │   └── server_tests.plt              # Integración HTTP/JSON contra server.pl
+│   ├── Dockerfile                        # 🐳 Contenedor
+│   └── main.pl                           # 🚪 Punto de entrada
+├── stories/                              # 📖 Historias jugables y demos 
 │   ├── misterio-expreso-de-medianoche.story
 │   ├── aventura-mapa-calavera-roja.story
 │   ├── scifi-estacion-kepler-9.story
@@ -182,13 +188,34 @@ Logic-Tale/
 │   ├── comedia-el-peor-primer-dia.story
 │   ├── post-apocalipsis-ultimo-refugio.story
 │   ├── valid-adventure.story
-│   └── broken-adventure.story
-├── web/                                # 💻 Interfaz web (React + TS + Tailwind v4 + React Flow)
+│   └── broken-adventure.story          # ❌ Demo con errores intencionales
+├── web/                                  # 💻 Interfaz web (React + TS + Tailwind v4 + React Flow)
+│   ├── public/
+│   │   └── favicon.svg                   # 💜 Favicon de Lumi 
+│   ├── src/
+│   │   ├── components/
+│   │   │   ├── StoryMode.tsx             # Modo Historia 
+│   │   │   ├── SlimeMascot.tsx           # Slime Lumi
+│   │   │   ├── ScriptEditor.tsx          # Editor 
+│   │   │   ├── SyntaxDrawer.tsx          # Modal (Instrucciones y Sintaxis)
+│   │   │   ├── PlayPanel.tsx             # Simulador de partida en Modo Crear
+│   │   │   ├── VisualMap.tsx             # Grafo interactivo 
+│   │   │   └── AuditPanel.tsx            # Reporte de anomalías, salud lógica y rutas
+│   │   ├── services/
+│   │   │   └── api.ts                    # Cliente HTTP
+│   │   ├── types/
+│   │   │   └── story.ts                  # Contratos TypeScript de la API Prolog
+│   │   ├── utils/
+│   │   │   └── visuals.ts                # Atmósferas por género y emojis de inventario
+│   │   ├── data/
+│   │   │   └── presets.ts                # Respaldo local de guiones
+│   │   ├── App.tsx
+│   │   └── index.css
+│   └── vite.config.ts
 ├── .dockerignore
 ├── .gitignore
 └── README.md
 ```
-
 
 ## 🚀 Instalación y Ejecución Local
 
@@ -276,3 +303,4 @@ swipl -g run_tests -t halt api/tests/verifier_tests.plt
 ⭐ *Si este proyecto te resultó útil, ¡dale una estrella!* ⭐
 
 </div>
+
