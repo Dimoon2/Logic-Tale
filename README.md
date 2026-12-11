@@ -234,16 +234,34 @@ npm run build
 Con `swipl api/main.pl` activo, abre **`http://localhost:8080/historias/`** 🎉
 
 ---
+## 🧪 Pruebas Automatizadas
 
-## 🧪 Pruebas Unitarias
+El proyecto cuenta con **33 pruebas automatizadas** implementadas con **`library(plunit)`** de SWI-Prolog, organizadas de forma modular en `api/tests/`:
 
-Para ejecutar las **12 pruebas unitarias** sobre el parser, el verificador lógico, el motor de juego (incluyendo pistas) y el catálogo:
+| Suite | Archivo | Qué valida | Pruebas |
+| :--- | :--- | :--- | :---: |
+| **Parser DCG** | `parser_tests.plt` | Gramática DCG, comillas/escapes, UTF-8, errores por línea y limpieza dinámica | 11 |
+| **Verificador Lógico** | `verifier_tests.plt` | Las 4 anomalías, cortes verdes, estadísticas de salud y metapredicado `bfs_find_path/4` | 9 |
+| **Motor de Juego** | `engine_tests.plt` | Inventario sin duplicados, bloqueos por requisitos y pistas inteligentes (`compute_hint/3`) | 6 |
+| **Catálogo `.story`** | `catalog_tests.plt` | Regresión automática sobre **todas** las historias reales de `stories/` | 2 |
+| **Servidor HTTP/JSON** | `server_tests.plt` | Integración end-to-end contra `server.pl` (todos los endpoints y cabeceras CORS) | 5 |
+
+### Ejecutar toda la batería (33 pruebas)
+
+Desde la raíz del repositorio:
 
 ```bash
 swipl -g run_tests -t halt api/tests/run_all_tests.pl
 ```
 
+También puedes ejecutar una suite individual si lo deseas, por ejemplo:
+
+```bash
+swipl -g run_tests -t halt api/tests/verifier_tests.plt
+```
+
 > ✅ Utiliza la librería **`library(plunit)`** de SWI-Prolog.
+---
 
 <div align="center">
 
