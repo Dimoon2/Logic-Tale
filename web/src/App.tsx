@@ -396,7 +396,6 @@ export function App() {
             isAskingHint={isAskingHint}
             isLoadingStory={isLoading}
             isAdvancing={isAdvancing}
-            onOpenStudio={() => setMode('create')}
           />
         ) : (
           <div

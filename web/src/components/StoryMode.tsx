@@ -5,7 +5,6 @@ import {
   Flag,
   Lightbulb,
   Lock,
-  PenTool,
   RotateCcw,
   Sparkles,
   Undo2,
@@ -45,7 +44,6 @@ interface StoryModeProps {
   isAskingHint: boolean;
   isLoadingStory: boolean;
   isAdvancing: boolean;
-  onOpenStudio: () => void;
 }
 
 export function StoryMode({
@@ -66,7 +64,6 @@ export function StoryMode({
   isAskingHint,
   isLoadingStory,
   isAdvancing,
-  onOpenStudio,
 }: StoryModeProps) {
   const [catalogModalOpen, setCatalogModalOpen] = useState(false);
   const [genreFilter, setGenreFilter] = useState<string>('todos');
@@ -151,7 +148,7 @@ export function StoryMode({
   return (
     <>
       <div className="grid flex-1 grid-cols-1 gap-6 lg:grid-cols-12">
-        {/* SIDEBAR A LA IZQUIERDA (ordenado, limpio, sin sobrecarga) */}
+        {/* SIDEBAR A LA IZQUIERDA (solo Lumi + Historias) */}
         <aside className="order-2 flex flex-col gap-4 lg:order-1 lg:col-span-4 xl:col-span-3">
           {/* 1. Lumi con limite de 3 pistas */}
           <div className="rounded-3xl border border-purple-200/80 bg-white p-5 shadow-xs dark:border-purple-500/25 dark:bg-[#17102f]">
@@ -192,33 +189,7 @@ export function StoryMode({
             )}
           </div>
 
-          {/* 2. Tu Inventario */}
-          <div className="rounded-3xl border border-slate-200 bg-white p-5 shadow-xs dark:border-violet-500/20 dark:bg-[#17102f]">
-            <div className="mb-3 flex items-center gap-2 text-xs font-bold tracking-wider text-slate-500 uppercase dark:text-slate-400">
-              <Backpack className="h-4 w-4 text-amber-500" />
-              Inventario
-            </div>
-
-            {!game || game.inventory.length === 0 ? (
-              <p className="rounded-xl border border-dashed border-slate-200 p-3 text-center text-xs italic text-slate-400 dark:border-white/10 dark:text-slate-500">
-                Sin objetos todavía
-              </p>
-            ) : (
-              <div className="flex flex-wrap gap-2">
-                {game.inventory.map((item) => (
-                  <div
-                    key={item}
-                    className="animate-fade-slide inline-flex items-center gap-1.5 rounded-xl border border-amber-300/70 bg-amber-50 px-3 py-1.5 text-xs font-bold text-amber-950 dark:border-amber-400/30 dark:bg-amber-400/15 dark:text-amber-200"
-                  >
-                    <span className="text-sm">{getItemEmoji(item)}</span>
-                    <span className="capitalize">{formatItemName(item)}</span>
-                  </div>
-                ))}
-              </div>
-            )}
-          </div>
-
-          {/* 3. Historias + Boton grande explorar */}
+          {/* 2. Historias + Boton grande explorar */}
           <div className="flex flex-1 flex-col justify-between rounded-3xl border border-slate-200 bg-white p-5 shadow-xs dark:border-violet-500/20 dark:bg-[#17102f]">
             <div>
               <div className="mb-3 flex items-center justify-between">
@@ -272,11 +243,10 @@ export function StoryMode({
           </div>
         </aside>
 
-        {/* ESCENARIO DE LECTURA A LA DERECHA (Atmosfera por genero + Tipografia editorial) */}
+        {/* ESCENARIO DE LECTURA A LA DERECHA (incluye Inventario integrado) */}
         <section
           className={`relative order-1 flex flex-col overflow-hidden rounded-3xl border p-6 shadow-sm transition-colors duration-500 sm:p-8 lg:order-2 lg:col-span-8 xl:col-span-9 ${atmosphere.stageBg} ${atmosphere.cardBorder}`}
         >
-          {/* Resplandores ambientales sutiles */}
           <div
             aria-hidden="true"
             className={`pointer-events-none absolute -top-24 -right-24 h-72 w-72 rounded-full blur-3xl ${atmosphere.glowTop}`}
@@ -341,19 +311,10 @@ export function StoryMode({
                 <RotateCcw className="h-3.5 w-3.5" />
                 Reiniciar
               </button>
-
-              <button
-                type="button"
-                onClick={onOpenStudio}
-                className="inline-flex items-center gap-1.5 rounded-xl border border-slate-900/10 bg-white/70 px-3 py-1.5 text-xs font-semibold text-slate-700 backdrop-blur-xs transition hover:bg-white dark:border-white/10 dark:bg-white/10 dark:text-slate-200 dark:hover:bg-white/15"
-              >
-                <PenTool className="h-3.5 w-3.5" />
-                Modo Crear
-              </button>
             </div>
           </div>
 
-          {/* Zona editorial centrada (62ch optimo de lectura) */}
+          {/* Zona editorial centrada */}
           {isLoadingStory || !game ? (
             <div className="relative z-10 flex flex-1 min-h-[380px] flex-col items-center justify-center gap-3 text-center">
               <SlimeMascot mood="thinking" size="lg" />
@@ -364,9 +325,8 @@ export function StoryMode({
           ) : (
             <div
               key={game.scene}
-              className="animate-fade-slide relative z-10 mx-auto flex w-full max-w-[64ch] flex-1 flex-col justify-between gap-8 py-6 sm:py-8"
+              className="animate-fade-slide relative z-10 mx-auto flex w-full max-w-[64ch] flex-1 flex-col justify-between gap-7 py-6 sm:py-8"
             >
-              {/* Parrafo narrativo principal */}
               <div className="flex flex-1 flex-col justify-center">
                 <div className="mb-4 flex items-center gap-2">
                   <span
@@ -393,96 +353,121 @@ export function StoryMode({
                 )}
               </div>
 
-              {/* Decisiones o Final */}
-              {game.is_ending ? (
-                <div className="rounded-2xl border border-emerald-300/70 bg-emerald-50/90 p-6 text-center backdrop-blur-xs dark:border-emerald-500/30 dark:bg-emerald-950/45">
-                  <div className="mx-auto mb-2 flex h-11 w-11 items-center justify-center rounded-full bg-emerald-600 text-white shadow-sm">
-                    <Flag className="h-5 w-5" />
-                  </div>
-                  <p className="text-xs font-bold tracking-wider text-emerald-700 uppercase dark:text-emerald-300">
-                    Final alcanzado
-                  </p>
-                  <h3 className="font-story mt-1 text-2xl font-semibold text-emerald-950 dark:text-white">
-                    {game.ending_title}
-                  </h3>
-                  <div className="mt-5 flex flex-wrap justify-center gap-3">
-                    <button
-                      type="button"
-                      onClick={onRestart}
-                      className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-600 px-5 py-2.5 text-sm font-bold text-white shadow-sm transition hover:bg-emerald-700"
-                    >
-                      <RotateCcw className="h-4 w-4" />
-                      Jugar otra ruta
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => setCatalogModalOpen(true)}
-                      className="inline-flex items-center gap-1.5 rounded-xl border border-emerald-400/40 bg-white/80 px-5 py-2.5 text-sm font-semibold text-emerald-900 transition hover:bg-white dark:bg-white/10 dark:text-emerald-200"
-                    >
-                      <Compass className="h-4 w-4" />
-                      Explorar otra historia
-                    </button>
-                  </div>
-                </div>
-              ) : (
-                <div className="flex flex-col gap-2.5">
-                  <p className="text-[11px] font-bold tracking-wider text-slate-500 uppercase dark:text-slate-400">
-                    Decisiones
-                  </p>
+              {/* Barra integrada de Inventario + Decisiones / Final */}
+              <div className="flex flex-col gap-5">
+                <div className="flex flex-wrap items-center gap-2 rounded-2xl border border-slate-900/10 bg-white/55 px-4 py-2.5 backdrop-blur-xs dark:border-white/10 dark:bg-white/[0.04]">
+                  <span className="inline-flex items-center gap-1.5 text-[11px] font-bold tracking-wider text-slate-500 uppercase dark:text-slate-400">
+                    <Backpack className="h-3.5 w-3.5 text-amber-500" />
+                    Inventario:
+                  </span>
 
-                  {game.options.length === 0 ? (
-                    <div className="rounded-xl border border-amber-300/60 bg-amber-50/90 p-4 text-xs font-medium text-amber-900 dark:border-amber-500/30 dark:bg-amber-950/50 dark:text-amber-200">
-                      Callejón sin salida: prueba deshacer el último paso o revisa la historia en Modo Crear.
-                    </div>
+                  {game.inventory.length === 0 ? (
+                    <span className="text-xs italic text-slate-400 dark:text-slate-500">
+                      sin objetos todavía
+                    </span>
                   ) : (
-                    <div className="flex flex-col gap-2.5">
-                      {game.options.map((opt, idx) =>
-                        opt.available ? (
-                          <button
-                            key={`${opt.target}-${idx}`}
-                            type="button"
-                            disabled={isAdvancing}
-                            onClick={() => onChooseOption(opt.target)}
-                            className={`flex w-full items-center justify-between gap-3 rounded-2xl px-5 py-3.5 text-left text-sm font-semibold shadow-sm transition active:scale-[0.99] disabled:opacity-60 ${atmosphere.optionBtn}`}
-                          >
-                            <span>{opt.label}</span>
-                            {opt.requires.length > 0 && (
-                              <span className="shrink-0 rounded-full bg-black/15 px-2.5 py-0.5 text-[11px] font-semibold">
-                                {opt.requires
-                                  .map((r) => `${getItemEmoji(r)} ${formatItemName(r)}`)
-                                  .join(', ')}
-                              </span>
-                            )}
-                          </button>
-                        ) : (
-                          <button
-                            key={`${opt.target}-${idx}`}
-                            type="button"
-                            disabled
-                            className="flex w-full cursor-not-allowed items-center justify-between gap-3 rounded-2xl border border-slate-900/10 bg-white/50 px-5 py-3.5 text-left text-sm font-medium text-slate-400 dark:border-white/10 dark:bg-white/[0.04] dark:text-slate-400"
-                          >
-                            <span className="inline-flex items-center gap-2">
-                              <Lock className="h-4 w-4 shrink-0" />
-                              {opt.label}
-                            </span>
-                            <span className="shrink-0 rounded-full bg-slate-900/10 px-2.5 py-0.5 text-[11px] font-semibold text-slate-600 dark:bg-white/10 dark:text-slate-300">
-                              {opt.missing.length > 0
-                                ? `necesitas ${opt.missing.map((r) => `${getItemEmoji(r)} ${formatItemName(r)}`).join(', ')}`
-                                : 'destino inexistente'}
-                            </span>
-                          </button>
-                        ),
-                      )}
-                    </div>
+                    game.inventory.map((item) => (
+                      <span
+                        key={item}
+                        className="animate-fade-slide inline-flex items-center gap-1.5 rounded-xl border border-amber-300/70 bg-amber-50 px-2.5 py-1 text-xs font-bold text-amber-950 dark:border-amber-400/30 dark:bg-amber-400/15 dark:text-amber-200"
+                      >
+                        <span>{getItemEmoji(item)}</span>
+                        <span className="capitalize">{formatItemName(item)}</span>
+                      </span>
+                    ))
                   )}
                 </div>
-              )}
+
+                {game.is_ending ? (
+                  <div className="rounded-2xl border border-emerald-300/70 bg-emerald-50/90 p-6 text-center backdrop-blur-xs dark:border-emerald-500/30 dark:bg-emerald-950/45">
+                    <div className="mx-auto mb-2 flex h-11 w-11 items-center justify-center rounded-full bg-emerald-600 text-white shadow-sm">
+                      <Flag className="h-5 w-5" />
+                    </div>
+                    <p className="text-xs font-bold tracking-wider text-emerald-700 uppercase dark:text-emerald-300">
+                      Final alcanzado
+                    </p>
+                    <h3 className="font-story mt-1 text-2xl font-semibold text-emerald-950 dark:text-white">
+                      {game.ending_title}
+                    </h3>
+                    <div className="mt-5 flex flex-wrap justify-center gap-3">
+                      <button
+                        type="button"
+                        onClick={onRestart}
+                        className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-600 px-5 py-2.5 text-sm font-bold text-white shadow-sm transition hover:bg-emerald-700"
+                      >
+                        <RotateCcw className="h-4 w-4" />
+                        Jugar otra ruta
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setCatalogModalOpen(true)}
+                        className="inline-flex items-center gap-1.5 rounded-xl border border-emerald-400/40 bg-white/80 px-5 py-2.5 text-sm font-semibold text-emerald-900 transition hover:bg-white dark:bg-white/10 dark:text-emerald-200"
+                      >
+                        <Compass className="h-4 w-4" />
+                        Explorar otra historia
+                      </button>
+                    </div>
+                  </div>
+                ) : (
+                  <div className="flex flex-col gap-2.5">
+                    <p className="text-[11px] font-bold tracking-wider text-slate-500 uppercase dark:text-slate-400">
+                      Decisiones
+                    </p>
+
+                    {game.options.length === 0 ? (
+                      <div className="rounded-xl border border-amber-300/60 bg-amber-50/90 p-4 text-xs font-medium text-amber-900 dark:border-amber-500/30 dark:bg-amber-950/50 dark:text-amber-200">
+                        Callejón sin salida: prueba deshacer el último paso o revisa la historia en Modo Crear.
+                      </div>
+                    ) : (
+                      <div className="flex flex-col gap-2.5">
+                        {game.options.map((opt, idx) =>
+                          opt.available ? (
+                            <button
+                              key={`${opt.target}-${idx}`}
+                              type="button"
+                              disabled={isAdvancing}
+                              onClick={() => onChooseOption(opt.target)}
+                              className={`flex w-full items-center justify-between gap-3 rounded-2xl px-5 py-3.5 text-left text-sm font-semibold shadow-sm transition active:scale-[0.99] disabled:opacity-60 ${atmosphere.optionBtn}`}
+                            >
+                              <span>{opt.label}</span>
+                              {opt.requires.length > 0 && (
+                                <span className="shrink-0 rounded-full bg-black/15 px-2.5 py-0.5 text-[11px] font-semibold">
+                                  {opt.requires
+                                    .map((r) => `${getItemEmoji(r)} ${formatItemName(r)}`)
+                                    .join(', ')}
+                                </span>
+                              )}
+                            </button>
+                          ) : (
+                            <button
+                              key={`${opt.target}-${idx}`}
+                              type="button"
+                              disabled
+                              className="flex w-full cursor-not-allowed items-center justify-between gap-3 rounded-2xl border border-slate-900/10 bg-white/50 px-5 py-3.5 text-left text-sm font-medium text-slate-400 dark:border-white/10 dark:bg-white/[0.04] dark:text-slate-400"
+                            >
+                              <span className="inline-flex items-center gap-2">
+                                <Lock className="h-4 w-4 shrink-0" />
+                                {opt.label}
+                              </span>
+                              <span className="shrink-0 rounded-full bg-slate-900/10 px-2.5 py-0.5 text-[11px] font-semibold text-slate-600 dark:bg-white/10 dark:text-slate-300">
+                                {opt.missing.length > 0
+                                  ? `necesitas ${opt.missing.map((r) => `${getItemEmoji(r)} ${formatItemName(r)}`).join(', ')}`
+                                  : 'destino inexistente'}
+                              </span>
+                            </button>
+                          ),
+                        )}
+                      </div>
+                    )}
+                  </div>
+                )}
+              </div>
             </div>
           )}
         </section>
       </div>
 
-      {/* Modal de catalogo con tamano fijo (no cambia al filtrar) y sin objetos en descripcion */}
+      {/* Modal de catalogo */}
       {catalogModalOpen && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
           <div
